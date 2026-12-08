@@ -444,13 +444,57 @@ local function applyHide(f, hide, fresh)
     end
 end
 
--- Opens a quest's details in the quest log. The game moves the map to the quest's own map for that and closes the
--- details when the map is moved away from it, so the map is left there (the Back button returns to where it was).
-local function openDetails(questId)
+-- Quest details next to the map, the map staying on the one being looked at.
+-- The game moves the map to the quest's own map when it fills the details, fills them again on every quest log
+-- update, and closes them when the map is another one. Moving the map back each time never ends. Instead the filled
+-- panel is told it names no quest: then the game neither fills it again nor closes it, and the map is moved back
+-- once. Its buttons need the quest, so it is named again while the mouse is on one of them.
+local held = {}   -- quest, map: the details held on a map
+
+-- one move back to the held map, with no quest named while the game reacts to it
+local function detach(df)
+    df.questID, df.questMapID = nil, nil
+    local ok, err = pcall(WorldMapFrame.SetMapID, WorldMapFrame, held.map)
+    if not ok then reportError("keeping the map: " .. tostring(err)) end
+    df.returnMapID = held.map   -- Back stays here too
+end
+
+local function onButton(df)
+    local list = GetMouseFoci and GetMouseFoci()
+    local focus = type(list) == "table" and list[1] or (GetMouseFocus and GetMouseFocus()) or nil
+    if not (focus and focus.IsObjectType and focus:IsObjectType("Button")) then return false end
+    for _ = 1, 8 do
+        if focus == df then return true end
+        focus = focus.GetParent and focus:GetParent() or nil
+        if not focus then break end
+    end
+    return false
+end
+
+local holder
+local function hold(df, quest, map)
+    if not holder then
+        holder = CreateFrame("Frame", nil, df)   -- runs only while the details are shown
+        holder:SetScript("OnHide", function() held.quest = nil end)
+        holder:SetScript("OnUpdate", function()
+            if not held.quest then return end
+            if df.questID and df.questID ~= held.quest then held.quest = nil return end   -- another quest
+            if df.questMapID then detach(df) end   -- the game filled the panel again (a click on a button)
+            df.questID = onButton(df) and held.quest or nil
+        end)
+    end
+    held.quest, held.map = quest, map
+    detach(df)
+end
+
+local function openDetails(questId, map)
     if not QuestMapFrame_OpenToQuestDetails then return end
+    held.quest = nil
     QQ.detailsFromClick = questId   -- the turn-in move (see Layer) is for details opened in the log itself
     local ok, err = pcall(QuestMapFrame_OpenToQuestDetails, questId)
-    if not ok then reportError("opening the quest details: " .. tostring(err)) end
+    if not ok then reportError("opening the quest details: " .. tostring(err)) return end
+    local df = QuestMapFrame and QuestMapFrame.DetailsFrame
+    if df and map and WorldMapFrame:GetMapID() ~= map then hold(df, questId, map) end
 end
 
 -- Questie draws a coloured glow behind objective icons. On a blob it is one background too many: the blob is enough.
@@ -606,11 +650,11 @@ local function onMouse(_, event, button)
     if button ~= "LeftButton" or not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
     local x, y = GetCursorPosition()
     if event == "GLOBAL_MOUSE_DOWN" then
-        press.x, press.y = x, y
+        press.x, press.y, press.map = x, y, WorldMapFrame:GetMapID()
         return
     end
-    local px, py = press.x, press.y
-    press.x, press.y = nil, nil
+    local px, py, map = press.x, press.y, press.map
+    press.x, press.y, press.map = nil, nil, nil
     if not (ns.DB and ns.DB.enabled and ns.DB.shiftClick and IsShiftKeyDown and IsShiftKeyDown()) then return end
     if not px or (x - px) ^ 2 + (y - py) ^ 2 > 64 then return end   -- the map was dragged
     if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return end   -- Questie links the quest there
@@ -625,9 +669,9 @@ local function onMouse(_, event, button)
         say(name .. " is not in your quest log" .. (party and " (a party member's quest)." or "."))
         return
     end
-    -- after the click is done with: the map under the mouse changes
+    -- after the click is done with: opening the quest log can move the map under the mouse
     local id = d.Id
-    C_Timer.After(0, function() openDetails(id) end)
+    C_Timer.After(0, function() openDetails(id, map) end)
 end
 
 local clicks = CreateFrame("Frame")

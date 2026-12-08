@@ -3,13 +3,12 @@
 ## 1.1.1
 
 ### Changed
-- Shift + click on an icon: the map may move to the quest's own map, so the details stay open. The Back button returns.
 - `/blob debug` shows its report in a window you can copy from.
 - Objective icons on blobs no longer have Questie's colored glow behind them: the blob is background enough.
 
 ### Fixed
 - Patrol routes show when the mouse is near any part of them, not only near the mob's icon.
-- Shift + click on an icon: the quest details of a quest from another map no longer close right away.
+- Shift + click on an icon: the quest details of a quest from another map no longer close right away, and the map stays where you are looking.
 - Shift + click on a quest that is not in your log (a party member's) now says so instead of doing nothing.
 
 ## 1.1.0

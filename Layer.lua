@@ -546,7 +546,7 @@ local function updateQuestFocus()
     if dq ~= qstate.dq then
         qstate.dq = dq
         if dq and dq == QQ.detailsFromClick then
-            QQ.detailsFromClick = nil   -- opened by Shift + click on an icon: the map stays where it is
+            QQ.detailsFromClick = nil   -- opened by Shift + click on an icon: no move to the turn-in
         elseif dq then
             showTurnIn(dq)
         end
@@ -609,6 +609,13 @@ function QQ:HoverTick(f, elapsed)
                     local fr = it.f
                     local dx, dy = it.x - px, it.y - py   -- where the scan put it on this map (icons of other maps too)
                     local on = rad > 0 and (dx * dx + dy * dy) <= r2
+                    -- the mouse anywhere along its patrol route counts too: Questie draws the route with the icon
+                    if not on and rad > 0 and it.extra then
+                        for _, e in ipairs(it.extra) do
+                            local ex, ey = e[3] - px, e[4] - py
+                            if ex * ex + ey * ey <= r2 then on = true; break end
+                        end
+                    end
                     if not on and hovKey then   -- the same objective as the hovered icon
                         local d = fr.data
                         on = (d and d.Id and d.ObjectiveIndex ~= nil and (d.Id .. ":" .. d.ObjectiveIndex) == hovKey) and true or false

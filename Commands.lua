@@ -22,16 +22,52 @@ local function help()
         "/blob zones [on|off]  -  Questie icons of neighbouring zones on a zone map",
         "/blob color [one|level|kind]  -  how blobs are colored (no word: next)",
         "/blob group [none|all|color]  -  how blobs are grouped (no word: next)",
-        "/blob debug  -  what the addon found and how it runs (paste this when reporting a problem)",
+        "/blob debug  -  a status report to copy (paste it when reporting a problem)",
         "Without on / off a setting flips. These are the same switches as the map buttons.",
     }
     for _, l in ipairs(lines) do print("   |cffffd100" .. l .. "|r") end
 end
 
--- /blob debug: one screenful that says what the addon found and how it runs
+-- The chat cannot be copied from: a small window with the text already selected can.
+local copyBox
+local function showCopy(text)
+    if not copyBox then
+        local f = CreateFrame("Frame", "BlobsForQuestieCopy", UIParent)
+        f:SetSize(560, 340)
+        f:SetPoint("CENTER")
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:EnableMouse(true)
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.05, 0.07, 0.10, 0.97)
+        local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 12, -10)
+        title:SetText("Blobs for Questie: press Ctrl+C (Mac: Cmd+C) to copy, Esc to close")
+        local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT")
+        local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 12, -34)
+        scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+        local e = CreateFrame("EditBox", nil, scroll)
+        e:SetMultiLine(true)
+        e:SetAutoFocus(false)
+        e:SetFontObject(ChatFontNormal)
+        e:SetWidth(516)
+        e:SetScript("OnEscapePressed", function() f:Hide() end)
+        scroll:SetScrollChild(e)
+        f.edit = e
+        copyBox = f
+    end
+    copyBox:Show()
+    copyBox.edit:SetText(text)
+    copyBox.edit:SetFocus()
+    copyBox.edit:HighlightText()
+end
+
+-- /blob debug: what the addon found and how it runs, in a window to copy from
 function ns.debugReport()
-    local function line(text) print("   |cffffd100" .. text .. "|r") end
-    say("v" .. QQ.version .. "  -  status")
+    local out = { "Blobs for Questie v" .. QQ.version .. "  -  status" }
+    local function line(text) out[#out + 1] = text end
     line("setup: " .. tostring(ns.setupState or "not run"))
     local qv
     if Questie and QuestieLoader then
@@ -115,6 +151,7 @@ function ns.debugReport()
     else
         line("last map scan: none yet (open the map)")
     end
+    showCopy(table.concat(out, "\n"))
 end
 
 -- "on" / "off" / nothing (flip) -> the new boolean value

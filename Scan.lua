@@ -171,10 +171,12 @@ local function scanZone()
                 if not mx then   -- not on this map at all: left as Questie draws it (the hooks agree until the next scan)
                     f._qqHide = false
                     if f._qqHid then applyHide(f, false) end
+                    ns.setGlow(f, false)
                     return
                 end
             end
             local isAvail = t == "available"
+            ns.setGlow(f, not isAvail)   -- on a blob: no Questie glow behind the icon
             all[#all + 1] = { f = f, x = mx * W / 100, y = my * H / 100, mx = mx, my = my, kind = isAvail and 4 or classOf(d.Icon),
                 obj = isAvail and "AVAIL" or objKey(d), step = heatStep(d, plevel),
                 extra = (not isAvail) and patrolPoints(f, W, H, max(W * 0.026, 14) * 0.7 * 0.8, other and S.viewMap) or nil }
@@ -450,6 +452,7 @@ end
 
 local function miniRestore()
     for f in pairs(miniHidden) do miniHide(f, false) end
+    ns.restoreMiniGlow()
     if mini then mini:Hide() end
 end
 
@@ -525,7 +528,7 @@ end
 
 function QQ:MinimapTick()
     if not (ns.DB and ns.DB.enabled and ns.DB.minimapBlobs and ns.HBD and ns.QuestieMap and ns.QuestieMap.questIdFrames) then
-        if next(miniHidden) or (mini and mini:IsShown()) then miniRestore() end
+        miniRestore()
         return
     end
     local now = GetTime and GetTime() or 0
@@ -594,6 +597,7 @@ function QQ:MinimapTick()
             if d.Type == "available" then
                 hide = availForced(d) or dungeonHide(f) or (ns.DB.hideFarAvail and (dist == nil or dist > nearY))
             elseif OBJECTIVE_TYPES[d.Type] then
+                ns.setGlow(f, true)
                 if dungeonHide(f) then hide = true
                 else
                     near = dist ~= nil and dist <= nearY

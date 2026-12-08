@@ -33,7 +33,7 @@ Requires WoW Classic Forever and Questie. Copy the `BlobsForQuestie` folder into
   - `/blob zones [on|off]`: Questie icons of neighbouring zones on a zone map
   - `/blob color [one|level|kind]`: how blobs are colored (no word: next)
   - `/blob group [none|all|color]`: how blobs are grouped (no word: next)
-  - `/blob debug`: what the addon found (Questie, map libraries, last scan). Paste it when reporting a problem.
+  - `/blob debug`: what the addon found (Questie, map libraries, last scan), in a window to copy from. Paste it when reporting a problem.
 
 ## Files
 

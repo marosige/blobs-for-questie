@@ -444,22 +444,40 @@ local function applyHide(f, hide, fresh)
     end
 end
 
--- Opens a quest's details in the quest log without the map moving: the game's own function also switches the
--- world map to the zone (or continent) the quest belongs to, but the map should stay where the player is looking.
-local function openDetailsKeepMap(questId)
+-- Opens a quest's details in the quest log. The game moves the map to the quest's own map for that and closes the
+-- details when the map is moved away from it, so the map is left there (the Back button returns to where it was).
+local function openDetails(questId)
     if not QuestMapFrame_OpenToQuestDetails then return end
-    local wm = WorldMapFrame
-    local prev = wm and wm.GetMapID and wm:GetMapID()
     QQ.detailsFromClick = questId   -- the turn-in move (see Layer) is for details opened in the log itself
-    pcall(QuestMapFrame_OpenToQuestDetails, questId)
-    if not (prev and wm.SetMapID) then return end
-    local function back()
-        if wm:GetMapID() ~= prev then wm:SetMapID(prev) end
+    local ok, err = pcall(QuestMapFrame_OpenToQuestDetails, questId)
+    if not ok then reportError("opening the quest details: " .. tostring(err)) end
+end
+
+-- Questie draws a coloured glow behind objective icons. On a blob it is one background too many: the blob is enough.
+-- Questie shows the glow again on every redraw, so its Show is hooked. The white glow of a quest pointed at in the
+-- quest log or the tracker stays.
+local noGlow = {}   -- icons whose glow we took away
+local function setGlow(f, off)
+    local g = f.glowTexture
+    if type(g) ~= "table" then return end
+    if off then
+        if not f._qqGlowHook then
+            f._qqGlowHook = true
+            hooksecurefunc(g, "Show", function(self)
+                if noGlow[f] and not f.questLogHovered then self:Hide() end
+            end)
+        end
+        noGlow[f] = true
+        if not f.questLogHovered then g:Hide() end
+    elseif noGlow[f] then
+        noGlow[f] = nil
+        if f.data and f.BaseOnShow then f:BaseOnShow() end   -- Questie decides again whether it glows
     end
-    back()
-    if C_Timer and C_Timer.After then   -- the game may move the map a moment later
-        C_Timer.After(0, back)
-        C_Timer.After(0.15, back)
+end
+
+local function restoreMiniGlow()
+    for f in pairs(noGlow) do
+        if f.miniMapIcon then setGlow(f, false) end
     end
 end
 
@@ -467,6 +485,7 @@ end
 -- drawn on it a new OnShow script and its alpha back. What we kept on the frame belonged to the old icon.
 local forgetHooks = {}   -- other files forget what they keep per frame here (the minimap)
 local function forgetFrame(f)
+    noGlow[f] = nil
     if f._qqAlpha ~= nil then f:SetAlpha(f._qqAlpha); f:EnableMouse(true) end
     f._qqAlpha, f._qqHid, f._qqHide, f._qqQH, f._qqCur, f._qqwx, f._qqtv = nil, nil, nil, nil, nil, nil, nil
     f._qqShowHook = nil   -- Unload cleared the OnShow script, and our hook with it
@@ -494,18 +513,6 @@ local function hookFrame(f)
                 return true
             end
             return false
-        end
-        -- Shift + click on an objective / turn-in icon: open that quest's details in the quest log.
-        if f.HookScript and f.GetScript and f:GetScript("OnClick") then
-            f:HookScript("OnClick", function(self, button)
-                local d = self.data
-                if button ~= "LeftButton" or self.miniMapIcon or type(d) ~= "table" or type(d.Id) ~= "number" then return end
-                if not (ns.DB and ns.DB.enabled and ns.DB.shiftClick and IsShiftKeyDown and IsShiftKeyDown()) then return end
-                if d.Type == "available" or d.Type == "manual" or not d.QuestData then return end
-                if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return end   -- Questie links the quest there
-                if InCombatLockdown and InCombatLockdown() then return end
-                openDetailsKeepMap(d.Id)
-            end)
         end
         hookUnload(f)
     end
@@ -551,8 +558,89 @@ local function eachManual(fn)
     end
 end
 
+-- Shift + click on an objective / turn-in icon: open that quest's details in the quest log.
+-- The click is watched globally and the icon is found by where the mouse is, not by an OnClick on the icon: whatever
+-- is drawn over the icon and takes the mouse does not swallow the click.
+local function clickableObjective(f)
+    local d = type(f) == "table" and f.data
+    return type(d) == "table" and not f.miniMapIcon and type(d.Id) == "number" and d.QuestData ~= nil
+        and d.Type ~= "available" and d.Type ~= "manual"
+end
+
+local function inside(frame, parent)
+    for _ = 1, 20 do
+        if type(frame) ~= "table" then return false end
+        if frame == parent then return true end
+        frame = frame.GetParent and frame:GetParent() or nil
+    end
+    return false
+end
+
+local function iconUnderMouse()
+    local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
+    if not (sc and sc:IsMouseOver()) then return nil end
+    local focus
+    if GetMouseFoci then
+        local list = GetMouseFoci()
+        focus = type(list) == "table" and list[1] or nil
+    elseif GetMouseFocus then
+        focus = GetMouseFocus()
+    end
+    if focus and not inside(focus, sc) then return nil end   -- a window or a button over the map
+    local d = type(focus) == "table" and focus.data
+    -- Questie has a Shift + click of its own on these (hide the quest, remove the icon)
+    if type(d) == "table" and (d.Type == "available" or d.Type == "manual") then return nil end
+    if clickableObjective(focus) then return focus end
+    local best, level
+    eachFrame(function(f)
+        if clickableObjective(f) and not isHidden(f) and f:IsVisible() and f:IsMouseOver() then
+            local lv = f:GetFrameLevel() or 0
+            if not best or lv > level then best, level = f, lv end
+        end
+    end)
+    return best
+end
+
+local press = {}
+local function onMouse(_, event, button)
+    if button ~= "LeftButton" or not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
+    local x, y = GetCursorPosition()
+    if event == "GLOBAL_MOUSE_DOWN" then
+        press.x, press.y = x, y
+        return
+    end
+    local px, py = press.x, press.y
+    press.x, press.y = nil, nil
+    if not (ns.DB and ns.DB.enabled and ns.DB.shiftClick and IsShiftKeyDown and IsShiftKeyDown()) then return end
+    if not px or (x - px) ^ 2 + (y - py) ^ 2 > 64 then return end   -- the map was dragged
+    if ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow() then return end   -- Questie links the quest there
+    if InCombatLockdown and InCombatLockdown() then return end
+    local f = iconUnderMouse()
+    if not f then return end
+    local d = f.data
+    if C_QuestLog and C_QuestLog.IsOnQuest and not C_QuestLog.IsOnQuest(d.Id) then
+        -- Questie also draws the objectives of party members: no details to open, so say why
+        local name = d.QuestData.name or ("quest " .. d.Id)
+        local party = d.ObjectiveData and d.ObjectiveData.IsPartyObjective
+        say(name .. " is not in your quest log" .. (party and " (a party member's quest)." or "."))
+        return
+    end
+    -- after the click is done with: the map under the mouse changes
+    local id = d.Id
+    C_Timer.After(0, function() openDetails(id) end)
+end
+
+local clicks = CreateFrame("Frame")
+clicks:RegisterEvent("GLOBAL_MOUSE_DOWN")
+clicks:RegisterEvent("GLOBAL_MOUSE_UP")
+clicks:SetScript("OnEvent", function(...)
+    local ok, err = pcall(onMouse, ...)
+    if not ok then reportError("Shift + click: " .. tostring(err)) end
+end)
+
 local function restoreFrame(f)
     if ns.unmark then ns.unmark(f) end
+    setGlow(f, false)
     if f._qqHid or f._qqHide ~= nil then
         f._qqHide = nil
         f._qqHid = nil
@@ -603,6 +691,8 @@ ns.questieHides = questieHides
 ns.isHidden = isHidden
 ns.applyHide = applyHide
 ns.hookFrame = hookFrame
+ns.setGlow = setGlow
+ns.restoreMiniGlow = restoreMiniGlow
 ns.hookUnload = hookUnload
 ns.forgetHooks = forgetHooks
 ns.eachFrame = eachFrame

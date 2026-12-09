@@ -145,6 +145,8 @@ ev:SetScript("OnEvent", function(_, event, arg1)
             ns.setupState = "ok"
             local ok2, err2 = pcall(QQ.ApplyPanel, QQ)
             if not ok2 then reportError("map buttons: " .. tostring(err2)) end
+            local ok3, err3 = pcall(ns.startQuestTab)
+            if not ok3 then reportError("quest log tab: " .. tostring(err3)) end
         end
         start()
     end

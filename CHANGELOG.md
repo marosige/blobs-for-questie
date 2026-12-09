@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0
+
+### New
+- A Blobs for Questie tab beside the quest log, right of the world map: the switches for what the map shows (blob color and grouping, neighbor zones, dungeon goals, objectives and available quests everywhere or nearby, the kinds of available quests) and the addon's on/off switch. A ! tab leads back to the quests. "Map tab" at the bottom of the settings window turns it off.
+- New filter "Side errands, donations [60]": hides the quests marked level 60 that open from level 40 or lower, such as cloth donations, work orders and holiday errands.
+- A patrolling mob's icon and route also show when your character is near any part of the route.
+- `/blob errands [on|off]` for the new filter.
+
+### Changed
+- "Everywhere" for Questie icons now means the objectives only: available quests set to "Nearby" stay that way.
+- Settings window, Questie icons tab: "Show quest objectives" Everywhere / Nearby, then "Nearby means" (around your character, around the mouse, each with its radius) for objectives and available quests alike, then "Also show on the map" (neighbor zones, dungeon goals at entrances). With both of the nearby switches off, Nearby reads "Nowhere".
+- The blob color and grouping choices show the same pictures as the map buttons and the quest log tab; the quest types use the same names and pictures as the quest log tab.
+- The quest focus switches have their own section title, "Focus on a quest or objective on the map", and pictures.
+- The settings window's on/off switch is gold, like on the quest log tab; "Dungeon and raid" shows the game's instance sign instead of a key.
+- The quest markers always show on the minimap too; the separate checkbox is gone.
+- The bottom of the settings window has three checkboxes in one line: Minimap button, Map button and Map tab. The "Questie options" button is gone (Questie's own settings open from Questie).
+
 ## 1.1.1
 
 ### Changed

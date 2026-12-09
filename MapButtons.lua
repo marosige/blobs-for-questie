@@ -21,6 +21,81 @@ local panelChecks = {}
 local STEP_HINT = "Click: next, right-click: back"
 local function stepOf(button) return button == "RightButton" and -1 or 1 end
 
+-- The pictures of the blob color and of the grouping, 20 pixels, shared by these buttons and the quest log tab.
+-- Each returns its textures and a function that paints them for a mode.
+-- Color: a blob in the mode's colors, with a sign for what they mean: none (one color), a ! (by quest level),
+-- Questie's loot bag (by objective)
+local function colorPicture(b)
+    -- the blob in the mode's colours (two halves, each a gradient), its outline, and a sign on top
+    local halves = {}
+    for k = 1, 2 do
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(ICONS .. "blob.png")
+        t:SetSize(10.5, 14)
+        t:SetPoint("CENTER", (k == 1 and -5.25 or 5.25), 0)
+        t:SetTexCoord((k - 1) / 2, k / 2, 0, 1)
+        halves[k] = t
+    end
+    local line = b:CreateTexture(nil, "OVERLAY")
+    line:SetTexture(ICONS .. "blobline.png")
+    line:SetSize(21, 14)
+    line:SetPoint("CENTER")
+    line:SetVertexColor(1, 0.95, 0.8, 0.9)
+    local sign = b:CreateTexture(nil, "OVERLAY", nil, 1)
+    sign:SetPoint("CENTER", 0, 0)
+    local function paint(m)
+        local cols
+        if m == "level" then cols = { questColor(-3), questColor(0), questColor(5) }
+        elseif m == "kind" then cols = { ns.DB.colors.kill, ns.DB.colors.loot, ns.DB.colors.other }
+        else cols = { ns.DB.colorAll, ns.DB.colorAll, ns.DB.colorAll } end
+        for k, t in ipairs(halves) do
+            local c1, c2 = cols[k], cols[k + 1]
+            if not (m ~= "single" and hGradient(t, c1, c2, 0.95)) then t:SetVertexColor(c1[1], c1[2], c1[3], 0.95) end
+        end
+        local loot = questieIcon(kindIcon(2))
+        if m == "level" then
+            sign:SetTexture(ICONS .. "bang.png"); sign:SetSize(17, 17); sign:Show()
+        elseif m == "kind" and loot then
+            sign:SetTexture(loot); sign:SetSize(13, 13); sign:Show()
+        else
+            sign:Hide()
+        end
+    end
+    return { halves[1], halves[2], line, sign }, paint
+end
+
+-- Grouping: the same two neighbouring colours in every picture: unified flows from one to the other, by color
+-- splits them into two blobs
+local function groupPicture(b)
+    local one = b:CreateTexture(nil, "ARTWORK")   -- unified: one wide blob
+    one:SetTexture(ICONS .. "blobwide.png")
+    one:SetSize(24, 14)
+    one:SetPoint("CENTER")
+    local two = {}                                   -- per objective: two small blobs
+    for k = 1, 2 do
+        two[k] = b:CreateTexture(nil, "ARTWORK")
+        two[k]:SetTexture(ICONS .. "blob.png")
+        two[k]:SetSize(11, 14)
+        two[k]:SetPoint("CENTER", (k == 1 and -6 or 6), 0)
+    end
+    local function paint(mode)
+        local c, c2
+        if ns.DB.colorMode == "level" then c, c2 = questColor(0), questColor(3)
+        elseif ns.DB.colorMode == "kind" then c, c2 = ns.DB.colors.loot, ns.DB.colors.lootMid or ns.DB.colors.loot
+        else c, c2 = ns.DB.colorAll, ns.DB.colorAll end
+        local byColor = mode == "color" and ns.DB.colorMode ~= "single"
+        one:SetShown(mode == "all" or (mode == "color" and not byColor))
+        for _, t in ipairs(two) do t:SetShown(mode == "quest" or byColor) end   -- by color: two separate blobs, two colors
+        local flow = mode == "all" and ns.DB.colorMode ~= "single"
+        if not (flow and hGradient(one, c, c2, 0.95)) then one:SetVertexColor(c[1], c[2], c[3], 0.95) end
+        two[1]:SetVertexColor(c[1], c[2], c[3], 0.95)
+        local d = byColor and c2 or c
+        two[2]:SetVertexColor(d[1], d[2], d[3], 0.95)
+    end
+    return { one, two[1], two[2] }, paint
+end
+ns.colorPicture, ns.groupPicture = colorPicture, groupPicture
+
 local function buildPanel()
     -- it sits at the top left of the world map, under Questie's own button
     local host = UIParent
@@ -140,12 +215,11 @@ local function buildPanel()
         "Available quests that start from a dropped item are shown.", "Available quests that start from a dropped item are hidden.",
         function() return not ns.DB.hideItemStarts end, function() ns.DB.hideItemStarts = not ns.DB.hideItemStarts end)
     -- the neighbouring zones' Questie icons on a zone map: coloured = shown like the zone's own, grey = left empty
-    switch(4, ICONS .. "zones.png", nil, "Neighbouring zones",
+    switch(4, ICONS .. "zones.png", nil, "Neighbor zones",
         "A zone map also shows the Questie icons of the zones around it.", "A zone map shows only its own Questie icons.",
         function() return not ns.DB.hideOtherZones end, function() ns.DB.hideOtherZones = not ns.DB.hideOtherZones end)
 
-    -- 5: blob colour, steps through the three modes. Its picture is always a blob in the mode's colours, with a
-    -- sign for what they mean: none (one color), a ! (by quest level), Questie's loot bag (by objective)
+    -- 5: blob colour, steps through the three modes
     do
         local MODES = { "single", "kind", "level" }
         local NAMES = { single = "One color", level = "By quest level", kind = "By objective" }
@@ -153,23 +227,7 @@ local function buildPanel()
         b:SetSize(20, 20)
         b:SetPoint("LEFT", px(5), 0)
         panelBtns[5] = b
-        -- the blob in the mode's colours (two halves, each a gradient), its outline, and a sign on top
-        local halves = {}
-        for k = 1, 2 do
-            local t = b:CreateTexture(nil, "ARTWORK")
-            t:SetTexture(ICONS .. "blob.png")
-            t:SetSize(10.5, 14)
-            t:SetPoint("LEFT", -1 + (k - 1) * 10.5, 0)
-            t:SetTexCoord((k - 1) / 2, k / 2, 0, 1)
-            halves[k] = t
-        end
-        local line = b:CreateTexture(nil, "OVERLAY")
-        line:SetTexture(ICONS .. "blobline.png")
-        line:SetSize(21, 14)
-        line:SetPoint("LEFT", -1, 0)
-        line:SetVertexColor(1, 0.95, 0.8, 0.9)
-        local sign = b:CreateTexture(nil, "OVERLAY", nil, 1)   -- by quest level: our !, by objective: Questie's loot bag
-        sign:SetPoint("CENTER", 0, 0)
+        local _, paint = colorPicture(b)
         b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         b:SetScript("OnClick", function(_, button)
             local cur = 1
@@ -187,25 +245,7 @@ local function buildPanel()
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        panelChecks[#panelChecks + 1] = function()
-            local m = ns.DB.colorMode
-            local cols
-            if m == "level" then cols = { questColor(-3), questColor(0), questColor(5) }
-            elseif m == "kind" then cols = { ns.DB.colors.kill, ns.DB.colors.loot, ns.DB.colors.other }
-            else cols = { ns.DB.colorAll, ns.DB.colorAll, ns.DB.colorAll } end
-            for k, t in ipairs(halves) do
-                local c1, c2 = cols[k], cols[k + 1]
-                if not (m ~= "single" and hGradient(t, c1, c2, 0.95)) then t:SetVertexColor(c1[1], c1[2], c1[3], 0.95) end
-            end
-            local loot = questieIcon(2)
-            if m == "level" then
-                sign:SetTexture(ICONS .. "bang.png"); sign:SetSize(17, 17); sign:Show()
-            elseif m == "kind" and loot then
-                sign:SetTexture(loot); sign:SetSize(13, 13); sign:Show()
-            else
-                sign:Hide()
-            end
-        end
+        panelChecks[#panelChecks + 1] = function() paint(ns.DB.colorMode) end
     end
 
     -- 6: grouping: none (a blob per objective) -> by color (one blob per color) -> all together (one blob).
@@ -216,17 +256,7 @@ local function buildPanel()
         b:SetSize(20, 20)
         b:SetPoint("LEFT", px(6), 0)
         panelBtns[6] = b
-        local one = b:CreateTexture(nil, "ARTWORK")   -- unified: one wide blob
-        one:SetTexture(ICONS .. "blobwide.png")
-        one:SetSize(24, 14)
-        one:SetPoint("CENTER")
-        local two = {}                                   -- per objective: two small blobs
-        for k = 1, 2 do
-            two[k] = b:CreateTexture(nil, "ARTWORK")
-            two[k]:SetTexture(ICONS .. "blob.png")
-            two[k]:SetSize(11, 14)
-            two[k]:SetPoint("CENTER", (k == 1 and -6 or 6), 0)
-        end
+        local _, paint = groupPicture(b)
         local NEXT = { quest = "color", color = "all", all = "quest" }
         local PREV = { quest = "all", color = "quest", all = "color" }
         local NAMES = { quest = "none", all = "all together", color = "by color" }
@@ -245,23 +275,7 @@ local function buildPanel()
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        panelChecks[#panelChecks + 1] = function()
-            local mode = ns.DB.groupMode
-            -- the same two neighbouring colours in every picture: unified flows from one to the other, by color
-            -- splits them into two blobs
-            local c, c2
-            if ns.DB.colorMode == "level" then c, c2 = questColor(0), questColor(3)
-            elseif ns.DB.colorMode == "kind" then c, c2 = ns.DB.colors.loot, ns.DB.colors.lootMid or ns.DB.colors.loot
-            else c, c2 = ns.DB.colorAll, ns.DB.colorAll end
-            local byColor = mode == "color" and ns.DB.colorMode ~= "single"
-            one:SetShown(mode == "all" or (mode == "color" and not byColor))
-            for _, t in ipairs(two) do t:SetShown(mode == "quest" or byColor) end   -- by color: two separate blobs, two colors
-            local flow = mode == "all" and ns.DB.colorMode ~= "single"
-            if not (flow and hGradient(one, c, c2, 0.95)) then one:SetVertexColor(c[1], c[2], c[3], 0.95) end
-            two[1]:SetVertexColor(c[1], c[2], c[3], 0.95)
-            local d = byColor and c2 or c
-            two[2]:SetVertexColor(d[1], d[2], d[3], 0.95)
-        end
+        panelChecks[#panelChecks + 1] = function() paint(ns.DB.groupMode) end
     end
     -- fold arrow (like the one at the buffs): folds the buttons away, only the round addon button stays
     do

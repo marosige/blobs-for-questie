@@ -13,7 +13,7 @@ local safeScan = ns.safeScan
 ---------------------------------------------------------------------------
 
 local widgets = {}
-local GUI_W, GUI_H = 480, 616   -- the Questie icons tab has the most rows
+local GUI_W, GUI_H = 480, 644   -- the Questie icons tab has the most rows
 local PAD = 18
 local CW = GUI_W - 2 * PAD   -- content width
 local ICONS = "Interface\\AddOns\\BlobsForQuestie\\Icons\\"
@@ -59,6 +59,18 @@ local function setActive(w, on)
     w:EnableMouse(on)
 end
 
+-- The game's instance entrance sign for dungeon and raid quests; a plain ! where a client lacks it.
+local INSTANCE = "atlas:Dungeon"
+local function dungeonPicture()
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Dungeon") then return INSTANCE, true end
+    return questieIcon(Questie and Questie.ICON_TYPE_AVAILABLE), false
+end
+
+-- a texture path, or the instance sign above
+local function setPicture(t, path)
+    if path == INSTANCE then t:SetAtlas("Dungeon") else t:SetTexture(path) end
+end
+
 local function makeCheck(parent, x, y, label, tip, get, set, w, icon)
     w = w or CW
     local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
@@ -69,7 +81,7 @@ local function makeCheck(parent, x, y, label, tip, get, set, w, icon)
         local ic = cb:CreateTexture(nil, "ARTWORK")
         ic:SetSize(18, 18)
         ic:SetPoint("LEFT", cb, "RIGHT", 4, 0)
-        ic:SetTexture(icon)
+        setPicture(ic, icon)
         tx = 26
     end
     cb.label = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -153,14 +165,14 @@ local function makeHint(parent, x, y, text, w)
     return fs
 end
 
--- a row of buttons, one of them selected: items = { { value, label, tip }, ... }
-local function makeSegmented(parent, x, y, w, items, get, set)
+-- a row of buttons, one of them selected: items = { { value, label, tip }, ... }; h: their height (26)
+local function makeSegmented(parent, x, y, w, items, get, set, h)
     local n = #items
     local bw = (w - (n - 1) * 3) / n
     local btns = {}
     for i, it in ipairs(items) do
         local b = CreateFrame("Button", nil, parent)
-        b:SetSize(bw, 26)
+        b:SetSize(bw, h or 26)
         b:SetPoint("TOPLEFT", x + (i - 1) * (bw + 3), y)
         b.bg = solid(b, "BACKGROUND", 0.13, 0.15, 0.19)
         b.bg:SetAllPoints()
@@ -239,13 +251,33 @@ local function makeSwatch(parent, x, y, key, title)
 end
 
 -- on / off switch for the header
+-- A small switch: a rounded track and a knob, gold when on. h: its height (14).
+local ROUND = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"   -- a white disc
+local function pill(parent, h)
+    h = h or 14
+    local width = floor(h * 26 / 14 + 0.5)
+    local s = CreateFrame("Frame", nil, parent)
+    s:SetSize(width, h)
+    local l = s:CreateTexture(nil, "ARTWORK"); l:SetTexture(ROUND); l:SetSize(h, h); l:SetPoint("LEFT")
+    local r = s:CreateTexture(nil, "ARTWORK"); r:SetTexture(ROUND); r:SetSize(h, h); r:SetPoint("RIGHT")
+    local m = s:CreateTexture(nil, "ARTWORK"); m:SetPoint("TOPLEFT", h / 2, 0); m:SetPoint("BOTTOMRIGHT", -h / 2, 0)
+    local k = s:CreateTexture(nil, "OVERLAY"); k:SetTexture(ROUND); k:SetSize(h - 4, h - 4)
+    function s.set(on)
+        local c = on and { 0.72, 0.56, 0.18 } or { 0.22, 0.22, 0.22 }
+        l:SetVertexColor(c[1], c[2], c[3]); r:SetVertexColor(c[1], c[2], c[3])
+        m:SetColorTexture(c[1], c[2], c[3], 1)
+        k:ClearAllPoints()
+        k:SetPoint("CENTER", (on and 1 or -1) * (width - h) / 2, 0)
+        if on then k:SetVertexColor(1, 1, 1) else k:SetVertexColor(0.6, 0.6, 0.6) end
+    end
+    return s
+end
+
 local function makeSwitch(parent, get, set, tip)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(38, 18)
-    local track = solid(b, "BACKGROUND", 0.3, 0.3, 0.3)
-    track:SetAllPoints()
-    local knob = solid(b, "ARTWORK", 0.95, 0.95, 0.95)
-    knob:SetSize(14, 14)
+    b:SetSize(34, 18)
+    local sw = pill(b, 18)
+    sw:SetPoint("CENTER")
     local state = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     state:SetPoint("RIGHT", b, "LEFT", -6, 0)
     b:SetScript("OnClick", function()
@@ -256,11 +288,9 @@ local function makeSwitch(parent, get, set, tip)
     attachTip(b, "Blobs for Questie", tip)
     widgets[#widgets + 1] = function()
         local on = get() and true or false
-        if on then track:SetColorTexture(0.18, 0.60, 0.24, 1) else track:SetColorTexture(0.30, 0.30, 0.33, 1) end
-        knob:ClearAllPoints()
-        knob:SetPoint(on and "RIGHT" or "LEFT", on and -2 or 2, 0)
+        sw.set(on)
         state:SetText(on and "On" or "Off")
-        if on then state:SetTextColor(0.4, 1, 0.4) else state:SetTextColor(0.6, 0.6, 0.6) end
+        if on then state:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else state:SetTextColor(0.6, 0.6, 0.6) end
     end
     return b
 end
@@ -292,3 +322,6 @@ ns.makeHint = makeHint
 ns.makeSegmented = makeSegmented
 ns.makeSwatch = makeSwatch
 ns.makeSwitch = makeSwitch
+ns.pill = pill
+ns.dungeonPicture = dungeonPicture
+ns.setPicture = setPicture

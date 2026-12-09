@@ -36,7 +36,7 @@ local widgets = ns.widgets
 
 function QQ:RefreshGUI()
     for _, fn in ipairs(panelChecks) do fn() end
-    if not ns.gui then return end
+    if not (ns.gui or ns.questTabShown) then return end
     for _, fn in ipairs(widgets) do fn() end
 end
 
@@ -171,6 +171,53 @@ local function buildGUI()
     end
     local function redraw() if ns.heat then ns.heat._dsig = nil end end
 
+    -- Pictures in a segmented choice, as on the quest log tab: a picture before the name, in colour when chosen.
+    local function segIcon(b, tex, isOn)
+        if not tex then return end
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetSize(16, 16)
+        t:SetTexture(tex)
+        b.text:ClearAllPoints(); b.text:SetPoint("CENTER", 10, 1)
+        t:SetPoint("RIGHT", b.text, "LEFT", -5, 0)
+        widgets[#widgets + 1] = function()
+            local on = isOn() and true or false
+            t:SetDesaturated(not on); t:SetAlpha(on and 1 or 0.5)
+        end
+    end
+    -- the map buttons' own picture of a color or grouping mode (see MapButtons), larger, above the name
+    local SEG_TALL, SEG_PIC = 52, 1.5   -- the height of those buttons, the picture's scale
+    local function segPicture(b, make, mode, isOn)
+        local box = CreateFrame("Frame", nil, b)
+        box:SetSize(24, 18)
+        box:SetScale(SEG_PIC)
+        box:SetPoint("TOP", 0, -5 / SEG_PIC)
+        local list, paint = make(box)
+        b.text:ClearAllPoints(); b.text:SetPoint("BOTTOM", 0, 7)
+        widgets[#widgets + 1] = function()
+            paint(mode)
+            local a = isOn() and 1 or 0.7   -- the colours tell them apart: only a little dimmer when not chosen
+            for _, t in ipairs(list) do t:SetAlpha(a) end
+        end
+    end
+    -- "Nearby": the character and / or the mouse pointer, whichever is on below; with neither, "Nowhere"
+    local function nearbyLook(b, isOn)
+        local who, mouse = b:CreateTexture(nil, "ARTWORK"), b:CreateTexture(nil, "ARTWORK")
+        who:SetTexture(ICONS .. "player.png"); who:SetSize(16, 16)
+        mouse:SetTexture(ICONS .. "cursor.png"); mouse:SetSize(16, 16)
+        widgets[#widgets + 1] = function()
+            local pl, mo = ns.DB.showNearPlayer and true or false, ns.DB.showNearMouse and true or false
+            who:SetShown(pl); mouse:SetShown(mo)
+            b.text:SetText((pl or mo) and "Nearby" or "Nowhere")
+            b.text:ClearAllPoints()
+            b.text:SetPoint("CENTER", (pl and mo) and 19 or (pl or mo) and 10 or 0, 1)
+            mouse:ClearAllPoints(); mouse:SetPoint("RIGHT", b.text, "LEFT", -5, 0)
+            who:ClearAllPoints()
+            if mo then who:SetPoint("RIGHT", mouse, "LEFT", -2, 0) else who:SetPoint("RIGHT", b.text, "LEFT", -5, 0) end
+            local on = isOn() and true or false
+            for _, t in ipairs({ who, mouse }) do t:SetDesaturated(not on); t:SetAlpha(on and 1 or 0.5) end
+        end
+    end
+
     -- 1: Blobs --------------------------------------------------------------------------------
     local p = pages[1]
     local PH = 84
@@ -293,14 +340,17 @@ local function buildGUI()
         function() return ns.DB.blobAlpha end, function(v) ns.DB.blobAlpha = v end)
 
     makeHeader(p, X, -PH - 70, "Blob color")
-    makeSegmented(p, X, -PH - 92, CW, {
+    local colorBtns = makeSegmented(p, X, -PH - 92, CW, {
         { "single", "One color", "All blobs are drawn in one color of your choice." },
         { "kind", "By objective", "Each kind of objective has its own color: kill, loot and everything else. Loot can also show its drop rate." },
         { "level", "By quest level", "Each blob takes the color of its quest's difficulty, like quest titles in the game: grey is easy, red is very hard." },
-    }, function() return ns.DB.colorMode end, function(v) ns.DB.colorMode = v; redraw() end)
+    }, function() return ns.DB.colorMode end, function(v) ns.DB.colorMode = v; redraw() end, SEG_TALL)
+    for i, mode in ipairs({ "single", "kind", "level" }) do
+        segPicture(colorBtns[i], ns.colorPicture, mode, function() return ns.DB.colorMode == mode end)
+    end
 
     -- the colour pickers of the selected mode
-    local rowY = -PH - 126
+    local rowY = -PH - 152
     local rowSingle = CreateFrame("Frame", nil, p)
     rowSingle:SetPoint("TOPLEFT", X, rowY); rowSingle:SetSize(CW, 20)
     local sl1 = rowSingle:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -329,15 +379,15 @@ local function buildGUI()
         rowLevel:SetShown(ns.DB.colorMode == "level")
     end
 
-    local ldrop = check(p, -PH - 150, "lootByDrop", "Color loot by drop rate",
+    local ldrop = check(p, -PH - 176, "lootByDrop", "Color loot by drop rate",
         "Loot objectives show how likely the item is to drop: good (80% and up), mid (30-80%) or poor (under 30%). Choose the three colors on the right.", redraw)
     local dropHold = CreateFrame("Frame", nil, p)
     dropHold:SetPoint("TOPLEFT", X, 0); dropHold:SetSize(CW, 1)
     for i, r in ipairs({ { "loot", "good", "80% and up" }, { "lootMid", "mid", "30-80%" }, { "lootLow", "poor", "under 30%" } }) do
         local x0 = CW - 252 + (i - 1) * 84
         local fs = dropHold:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fs:SetPoint("TOPLEFT", x0, -PH - 154); fs:SetText(r[2])
-        makeSwatch(dropHold, x0 + 33, -PH - 151, r[1], "Loot, " .. r[2] .. " drop rate (" .. r[3] .. ")")
+        fs:SetPoint("TOPLEFT", x0, -PH - 180); fs:SetText(r[2])
+        makeSwatch(dropHold, x0 + 33, -PH - 177, r[1], "Loot, " .. r[2] .. " drop rate (" .. r[3] .. ")")
     end
     widgets[#widgets + 1] = function()
         ldrop:SetShown(ns.DB.colorMode == "kind")
@@ -346,16 +396,19 @@ local function buildGUI()
         for _, w in ipairs(lootEntry) do w:SetShown(ns.DB.colorMode == "kind" and not on) end   -- the three colors below replace it
     end
 
-    makeHeader(p, X, -PH - 192, "Blob grouping")
-    makeSegmented(p, X, -PH - 214, CW, {
+    makeHeader(p, X, -PH - 218, "Blob grouping")
+    local groupBtns = makeSegmented(p, X, -PH - 240, CW, {
         { "quest", "None", "No grouping: every quest objective gets a blob of its own. A quest that asks for several things (say wolves and their pelts) has one blob for each. Where objectives are close, their blobs overlap." },
         { "color", "By color", "Objectives of the same color share one blob, so every color forms blobs of its own." },
         { "all", "All together", "Objectives close to each other share one blob. Each part of it keeps its own color, blending into the next." },
-    }, function() return ns.DB.groupMode end, function(v) ns.DB.groupMode = v end)
-    makeHeader(p, X, -PH - 264, "Blobs on maps")
-    check(p, -PH - 286, "blobsWorld", "Blobs on continent and world maps",
+    }, function() return ns.DB.groupMode end, function(v) ns.DB.groupMode = v; redraw() end, SEG_TALL)
+    for i, mode in ipairs({ "quest", "color", "all" }) do
+        segPicture(groupBtns[i], ns.groupPicture, mode, function() return ns.DB.groupMode == mode end)
+    end
+    makeHeader(p, X, -PH - 316, "Blobs on maps")
+    check(p, -PH - 338, "blobsWorld", "Blobs on continent and world maps",
         "Shows one blob for each zone on the continent and world maps. When off, these maps show no blobs.", redraw)
-    check(p, -PH - 312, "minimapBlobs", "Blobs on the minimap",
+    check(p, -PH - 364, "minimapBlobs", "Blobs on the minimap",
         "Far objectives on the minimap become blobs too, with the same colors and grouping. When off, the minimap looks as Questie draws it.")
 
     local DEMO_SCALE = 2.4   -- demo strips: pixels per percent of the map width
@@ -423,28 +476,33 @@ local function buildGUI()
         scene(CW * 0.25, "player.png", "showNearPlayer", "objPlayer", "around your character")
         scene(CW * 0.75, "cursor.png", "showNearMouse", "objMouse", "around the mouse pointer")
     end
-    makeHeader(p, X, -PH - 20, "Show Questie icons on blobs")
-    local HALF = floor((CW - 28 - 24) / 2)
-    -- w: width of the label (and of the clickable area right of the box)
-    local function plainCheck(y, key, label, tip, after, w)
-        w = w or 240
-        local cb = check(p, y, key, label, tip, after)
-        cb.label:SetFontObject("GameFontNormal")
-        cb.label:SetWidth(w)
+    makeHeader(p, X, -PH - 20, "Show quest objectives")
+    local objBtns = makeSegmented(p, X, -PH - 42, CW, {
+        { true, "Everywhere", "The Questie icons of quest objectives show all over the map, on top of the blobs. Available quests have their own choice on the Available quests tab." },
+        { false, "Nearby", "The Questie icons of quest objectives show only near your character or the mouse pointer (see Nearby means below); farther away, blobs. With both of those off: nowhere, only blobs." },
+    }, function() return ns.DB.revealAll and true or false end, function(v) ns.DB.revealAll = v end)
+    segIcon(objBtns[1], "Interface\\Icons\\Spell_Shadow_EvilEye", function() return ns.DB.revealAll end)
+    nearbyLook(objBtns[2], function() return not ns.DB.revealAll end)
+
+    makeHeader(p, X, -PH - 86, "Nearby means")
+    -- w: how far right of the box the row reaches (label and clickable area); it stops before the slider
+    local function nearCheck(y, key, label, tip, after, w, icon)
+        local cb = check(p, y, key, label, tip, after, icon)
+        cb.label:SetWidth(w - 22)   -- the picture takes the rest
         cb:SetHitRectInsets(0, -w, 0, 0)
         return cb
     end
-    plainCheck(-PH - 42, "revealAll", "Everywhere",
-        "Questie's icons show all over the map. The blobs stay underneath them.")
     -- each of the two has its own radius, in line with its checkbox
     local RANGE_W = 46   -- the "Range" label in front of each slider
     local SLX = X + 196 + RANGE_W
     local SLW = CW - 196 - RANGE_W - 52
     local LW = SLX - RANGE_W - X - 24 - 6   -- the checkbox (and its label) ends before the slider, or it takes the slider's clicks
-    local cbP = plainCheck(-PH - 68, "showNearPlayer", "Near your character",
-        "Within the radius around your character you see Questie's icons; farther away, blobs.", nil, LW)
-    local cbM = plainCheck(-PH - 94, "showNearMouse", "Near the mouse pointer",
-        "Within the radius around the mouse pointer you see Questie's icons, so you can look around the map.", function() if QQ.ClearCursor then QQ:ClearCursor() end end, LW)
+    local cbP = nearCheck(-PH - 108, "showNearPlayer", "Around my character",
+        "Questie's icons show within the radius around your character: quest objectives and available quests, each when set to Nearby.",
+        nil, LW, ICONS .. "player.png")
+    nearCheck(-PH - 134, "showNearMouse", "Around the mouse",
+        "Questie's icons show within the radius around the mouse pointer, so you can look around the map: quest objectives and available quests, each when set to Nearby.",
+        function() if QQ.ClearCursor then QQ:ClearCursor() end end, LW, ICONS .. "cursor.png")
     local function radius(y, key, tip, flag)
         local sl = makeSlider(p, SLX, y - 6, SLW, "Radius", tip, 1, 40, 1,
             function(v) return format("%d%%", v) end,
@@ -454,31 +512,43 @@ local function buildGUI()
         lbl:SetPoint("RIGHT", sl, "LEFT", -8, 0)
         lbl:SetText("Range")
         widgets[#widgets + 1] = function()
-            local on = ns.DB[flag] and not ns.DB.revealAll and true or false
+            local on = ns.DB[flag] and (not ns.DB.revealAll or ns.DB.hideFarAvail) and true or false
             setActive(sl, on)
             lbl:SetAlpha(on and 1 or 0.35)
         end
         return sl
     end
-    radius(-PH - 68, "objPlayer", "How far from your character, in percent of the map's width.", "showNearPlayer")
-    radius(-PH - 94, "objMouse", "How far from the mouse pointer, in percent of the map's width.", "showNearMouse")
+    radius(-PH - 108, "objPlayer", "How far from your character, in percent of the map's width.", "showNearPlayer")
+    radius(-PH - 134, "objMouse", "How far from the mouse pointer, in percent of the map's width.", "showNearMouse")
 
-    -- what to hide, then what happens when you point at something
-    makeHeader(p, X, -PH - 142, "Hide Questie icons")
-    check(p, -PH - 164, "hideOtherZones", "Of neighbouring zones, on a zone map",
-        "On a zone map, hides the quests of the zones around it, blobs and icons alike, and Questie's town icons there. The zone you look at is not affected, and a city always shows in the zone it lies in. Continent and world maps and Blizzard's own map icons stay as they are.")
-    check(p, -PH - 190, "hideDungeonQuests", "Of dungeon quests at the entrance, on every map",
-        "Questie draws the objectives of dungeon quests at the dungeon's entrance. Turn this on to hide those icons on zone, continent and world maps, and on the minimap when it shows blobs.")
+    makeHeader(p, X, -PH - 176, "Also show on the map")
+    check(p, -PH - 198, "hideOtherZones", "Neighbor zones, on a zone map",
+        "On a zone map, the quests of the zones around it show too, as blobs and icons, with Questie's town icons there. When off, only the zone you look at shows them; a city always shows in the zone it lies in. Continent and world maps and Blizzard's own map icons stay as they are.",
+        nil, ICONS .. "zones.png", true)
+    check(p, -PH - 224, "hideDungeonQuests", "Dungeon goals at entrances",
+        "Questie draws the objectives of dungeon quests at the dungeon's entrance. When off, those icons are hidden on zone, continent and world maps, and on the minimap when it shows blobs.",
+        nil, "Interface\\Icons\\INV_Misc_Key_03", true)
 
-    makeHeader(p, X, -PH - 238, "Focus on a quest")
-    check(p, -PH - 260, "hoverShow", "Pointing at an icon shows all spots of that objective",
-        "When you point at a Questie icon, every spot of the same objective shows its icon too, even far away inside the blobs.", function() if QQ.ClearCursor then QQ:ClearCursor() end end)
-    check(p, -PH - 286, "shiftFocus", "Hold Shift to show only the quest you point at",
-        "Hold Shift while pointing at a Questie icon on the map, or at a quest in the quest log: only that quest's icons stay. All other icons, quest givers and turn-ins hide; the blobs stay. Let go of Shift and everything shows again.", function() if QQ.ClearCursor then QQ:ClearCursor() end end)
-    check(p, -PH - 312, "shiftClick", "Shift + click an objective to open its quest",
-        "Hold Shift and click a Questie icon of a quest objective or turn-in on the map: the quest's details open in the quest log.")
-    check(p, -PH - 338, "logDetails", "Show only the quest whose details are open",
-        "While a quest's details are open in the quest log, the map shows only that quest's icons. Hold Shift to see all icons again.")
+    makeHeader(p, X, -PH - 266, "Focus on a quest or objective on the map")
+    local hover = check(p, -PH - 288, "hoverShow", "Pointing at an icon shows all spots of that objective",
+        "When you point at a Questie icon, every spot of the same objective shows its icon too, even far away inside the blobs.", function() if QQ.ClearCursor then QQ:ClearCursor() end end,
+        ICONS .. "cursor.png")
+    do   -- what you point at: a small objective icon in the picture's corner
+        local corner = hover:CreateTexture(nil, "OVERLAY")
+        corner:SetSize(11, 11)
+        corner:SetPoint("BOTTOMRIGHT", hover, "RIGHT", 25, -12)
+        local loot = questieIcon(kindIcon(2))
+        if loot then corner:SetTexture(loot) end
+    end
+    check(p, -PH - 314, "shiftFocus", "Hold Shift to show only the quest you point at",
+        "Hold Shift while pointing at a Questie icon on the map, or at a quest in the quest log: only that quest's icons stay. All other icons, quest givers and turn-ins hide; the blobs stay. Let go of Shift and everything shows again.", function() if QQ.ClearCursor then QQ:ClearCursor() end end,
+        "Interface\\Icons\\Ability_Hunter_SniperShot")
+    check(p, -PH - 340, "shiftClick", "Shift + click an objective to open its quest",
+        "Hold Shift and click a Questie icon of a quest objective or turn-in on the map: the quest's details open in the quest log.",
+        nil, "Interface\\Icons\\INV_Misc_Book_09")
+    check(p, -PH - 366, "logDetails", "Show only the quest whose details are open",
+        "While a quest's details are open in the quest log, the map shows only that quest's icons. Hold Shift to see all icons again.",
+        nil, "Interface\\Icons\\INV_Scroll_03")
 
     -- 3: Available quests -------------------------------------------------------------------
     p = pages[3]
@@ -530,14 +600,14 @@ local function buildGUI()
             return t
         end
         local ringP, ringM = ring(PX), ring(MX)
-        local ICONS3 = {   -- x, y, kind (n = normal, d = started by a drop, p = PvP, r = repeatable, g = dungeon), level step
-            { 22, -18, "g", -99 }, { 48, 14, "d", 0 }, { 74, -6, "n", 3 }, { 96, 22, "r", -3 }, { 108, -24, "n", 0 },
+        local ICONS3 = {   -- x, y, kind (n = normal, d = started by a drop, p = PvP, r = repeatable, g = dungeon, s = side errands [60]), level step
+            { 22, -18, "g", -99 }, { 48, 14, "d", 0 }, { 74, -6, "s", 5 }, { 96, 22, "r", -3 }, { 108, -24, "n", 0 },
             { 140, 12, "n", 5 }, { 150, -14, "d", -3 }, { 176, 24, "p", 0 }, { 196, -4, "n", -99 }, { 222, -26, "r", 3 },
             { 244, 16, "g", 0 }, { 268, -10, "d", 5 }, { 290, 24, "n", -3 }, { 306, -22, "n", 3 }, { 344, 12, "r", 0 },
-            { 356, -16, "n", -3 }, { 340, -19, "n", 0 }, { 309, -5, "n", 3 }, { 372, 26, "d", 5 }, { 394, -2, "p", -99 }, { 412, 20, "g", 3 }, { 430, -20, "n", 3 },
+            { 356, -16, "n", -3 }, { 340, -19, "s", 5 }, { 309, -5, "n", 3 }, { 372, 26, "d", 5 }, { 394, -2, "p", -99 }, { 412, 20, "g", 3 }, { 430, -20, "n", 3 },
         }
         local pathOf = {
-            n = avail, d = avail, g = avail,
+            n = avail, d = avail, g = avail, s = avail,
             p = questieIcon(Questie and Questie.ICON_TYPE_PVPQUEST) or avail,
             r = questieIcon(Questie and Questie.ICON_TYPE_REPEATABLE) or avail,
         }
@@ -563,14 +633,14 @@ local function buildGUI()
         cu:SetTexture(ICONS .. "cursor.png"); cu:SetSize(22, 22)
         cu:SetPoint("TOPLEFT", box3, "TOPLEFT", MX - 3, -(CY - 3))
         widgets[#widgets + 1] = function()
-            local near = ns.DB.hideFarAvail and not ns.DB.revealAll and true or false
+            local near = ns.DB.hideFarAvail and true or false
             local rp = ns.DB.showNearPlayer and (ns.DB.objPlayer or 0) * DEMO_SCALE or 0
             local rm = ns.DB.showNearMouse and (ns.DB.objMouse or 0) * DEMO_SCALE or 0
             ringP:SetShown(near and rp > 0); ringP:SetSize(rp * 2 + 1, rp * 2 + 1)
             ringM:SetShown(near and rm > 0); ringM:SetSize(rm * 2 + 1, rm * 2 + 1)
             local gr = greenRange()
             for n, q in ipairs(ICONS3) do
-                local ok = not ((q[3] == "d" and ns.DB.hideItemStarts) or (q[3] == "p" and ns.DB.hidePvPQuests) or (q[3] == "r" and ns.DB.hideRepeatable) or (q[3] == "g" and ns.DB.hideDungeonAvail))
+                local ok = not ((q[3] == "d" and ns.DB.hideItemStarts) or (q[3] == "p" and ns.DB.hidePvPQuests) or (q[3] == "r" and ns.DB.hideRepeatable) or (q[3] == "g" and ns.DB.hideDungeonAvail) or (q[3] == "s" and ns.DB.hideSpecialAvail))
                 if ok and near then
                     local dp = (q[1] - PX) ^ 2 + q[2] ^ 2
                     local dm = (q[1] - MX) ^ 2 + q[2] ^ 2
@@ -578,7 +648,7 @@ local function buildGUI()
                 end
                 local e = shown[n]
                 -- plain, drop and dungeon quests get our ! with its outline; PvP and repeatable keep Questie's
-                local ours = ns.DB.colorAvail and (q[3] == "n" or q[3] == "d" or q[3] == "g") and "bang" or nil
+                local ours = ns.DB.colorAvail and (q[3] == "n" or q[3] == "d" or q[3] == "g" or q[3] == "s") and "bang" or nil
                 local key = questKey(q[4] == -99 and -(gr + 1) or q[4])
                 e.mk.set(ok, ours, key, false, pathOf[q[3]], ns.DB.markForever and NEW[n])
                 if e.badge then e.badge:SetShown(ok and true or false) end
@@ -586,35 +656,57 @@ local function buildGUI()
         end
     end
     makeHeader(p, X, -PH - 20, "Show available quests")
-    makeSegmented(p, X, -PH - 42, CW, {
+    local availBtns = makeSegmented(p, X, -PH - 42, CW, {
         { false, "Everywhere", "Every available quest shows, on every map." },
-        { true, "Only nearby", "Available quests show only near your character or the mouse pointer, like objectives (see the Questie icons tab). They are hidden on continent and world maps." },
+        { true, "Nearby", "Available quests show only near your character or the mouse pointer (Nearby means, on the Questie icons tab). They are hidden on continent and world maps. With both of those off: nowhere." },
     }, function() return ns.DB.hideFarAvail and true or false end, function(v) ns.DB.hideFarAvail = v end)
+    segIcon(availBtns[1], avail, function() return not ns.DB.hideFarAvail end)
+    nearbyLook(availBtns[2], function() return ns.DB.hideFarAvail end)
+    local nearHint = makeHint(p, X + 4, -PH - 74, "")
+    widgets[#widgets + 1] = function()
+        local pl, mo = ns.DB.showNearPlayer, ns.DB.showNearMouse
+        local where = (pl and mo) and "around your character and the mouse" or pl and "around your character"
+            or mo and "around the mouse" or nil
+        nearHint:SetText(where and ("Nearby: " .. where .. " (Questie icons tab).")
+            or "Nowhere: both switches of Nearby means are off (Questie icons tab).")
+    end
 
-    makeHeader(p, X, -PH - 92, "Show these quest types")
-    check(p, -PH - 114, "hideItemStarts", "Quests started by a dropped item",
+    makeHeader(p, X, -PH - 106, "Show these quest types")
+    -- the quest panel's pictures: what the quests are about, with a small ! in the corner
+    local function withBang(cb)
+        local t = cb:CreateTexture(nil, "OVERLAY")
+        t:SetSize(11, 11)
+        t:SetPoint("BOTTOMRIGHT", cb, "RIGHT", 25, -12)   -- the lower right corner of the checkbox's picture
+        if avail then t:SetTexture(avail) end
+    end
+    local drop = check(p, -PH - 128, "hideItemStarts", "Started from a drop",
         "Quests that start from an item a monster drops or that you find in an object.", nil,
         questieIcon(Questie and Questie.ICON_TYPE_LOOT), true)
-    check(p, -PH - 140, "hidePvPQuests", "PvP quests", "Battleground and other PvP quests.", nil,
+    withBang(drop)
+    check(p, -PH - 154, "hidePvPQuests", "PvP", "Battleground and other PvP quests.", nil,
         questieIcon(Questie and Questie.ICON_TYPE_PVPQUEST) or avail, true)
-    check(p, -PH - 166, "hideRepeatable", "Repeatable quests", "Quests you can do again and again, such as dailies.", nil,
+    check(p, -PH - 180, "hideRepeatable", "Repeatable", "Quests you can do again and again, such as dailies.", nil,
         questieIcon(Questie and Questie.ICON_TYPE_REPEATABLE) or avail, true)
-    check(p, -PH - 192, "hideDungeonAvail", "Dungeon and raid quests",
-        "Quests that are done inside a dungeon or raid.", nil, avail, true)
+    local instance, isSign = ns.dungeonPicture()
+    local dungeon = check(p, -PH - 206, "hideDungeonAvail", "Dungeon and raid",
+        "Quests that are done inside a dungeon or raid.", nil, instance, true)
+    if isSign then withBang(dungeon) end
+    local special = check(p, -PH - 232, "hideSpecialAvail", "Side errands, donations [60]",
+        "Quests marked level 60 that open from level 40 or lower: cloth donations, work orders, holiday and other side errands.", nil,
+        "Interface\\Icons\\INV_Fabric_Wool_01", true)
+    withBang(special)
 
-    makeHeader(p, X, -PH - 240, "Quest markers")
-    check(p, -PH - 262, "colorAvail", "Outline the ! and ? by difficulty",
+    makeHeader(p, X, -PH - 280, "Quest markers")
+    check(p, -PH - 302, "colorAvail", "Outline the ! and ? by difficulty",
         "The ! of an available quest and the ? of a quest to turn in get an outline in the color of the quest's title: grey (easy) to red (very hard). A green ? means: turn it in before it turns grey.")
-    check(p, -PH - 288, "markForever", "Mark quests that are new in Forever",
+    check(p, -PH - 328, "markForever", "Mark quests that are new in Forever",
         "A small teal badge on the ! and ? of quests that were not in the original Classic.", nil, ICONS .. "forever.png")
-    check(p, -PH - 314, "markMinimap", "Show these markers on the minimap too",
-        "The outline and the badge also appear on the ! and ? of the minimap.")
     -- samples: the ! in the five difficulty colors, then a turn-in ?
     local BAND_STEPS = { -99, -3, 0, 3, 5 }   -- grey, green, yellow, orange, red
     local complete = questieIcon(Questie and Questie.ICON_TYPE_COMPLETE)
     local samples = {}
     for i = 1, #BAND_STEPS + 1 do
-        samples[i] = marker(p, 18, X + CW - 26 * (#BAND_STEPS + 1 - i) - 12, -PH - 273)
+        samples[i] = marker(p, 18, X + CW - 26 * (#BAND_STEPS + 1 - i) - 12, -PH - 313)
     end
     widgets[#widgets + 1] = function()
         local gr = greenRange()
@@ -628,18 +720,28 @@ local function buildGUI()
 
 
     -- footer ----------------------------------------------------------------------------------
-    local mm = makeCheck(f, PAD - 4, -(GUI_H - 34), "Minimap button",
+    -- three short checkboxes in one line, left of Defaults
+    local function footCheck(x, w, label, tip, get, set)
+        local cb = makeCheck(f, x, -(GUI_H - 37), label, tip, get, set, w)
+        cb.label:SetWordWrap(false)
+        return cb
+    end
+    footCheck(PAD - 4, 136, "Minimap button",
         "A button on the minimap. Left-click opens these settings, right-click turns the addon on or off.",
         function() return not ns.DB.minimap.hide end,
         function(v)
             ns.DB.minimap.hide = not v
             local icon = LibStub and LibStub("LibDBIcon-1.0", true)
             if icon then if v then icon:Show("BlobsForQuestie") else icon:Hide("BlobsForQuestie") end end
-        end, 130)
-    makeCheck(f, PAD + 126, -(GUI_H - 34), "Map buttons",
-        "Adds a round button below Questie's button on the world map, with a small bar next to it: the addon on or off, all or only nearby available quests, quests started by a drop, the neighbouring zones, the blob color and the grouping.",
+        end)
+    footCheck(PAD + 132, 114, "Map button",
+        "Adds a round button below Questie's button on the world map, with a small bar next to it: the addon on or off, all or only nearby available quests, quests started by a drop, the neighbor zones, the blob color and the grouping.",
         function() return ns.DB.showPanel end,
-        function(v) ns.DB.showPanel = v; QQ:ApplyPanel() end, 110)
+        function(v) ns.DB.showPanel = v; QQ:ApplyPanel() end)
+    footCheck(PAD + 248, 94, "Map tab",
+        "The Blobs for Questie tab at the right of the world map, beside the quest log, with the switches for what the map shows.",
+        function() return ns.DB.questTab end,
+        function(v) ns.DB.questTab = v; QQ:ApplyQuestTab() end)
 
     local function button(text, w, x, tip, onClick)
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -665,13 +767,10 @@ local function buildGUI()
         def:SetText("Defaults")
         QQ:ResetDefaults()
         QQ:ApplyPanel()
+        QQ:ApplyQuestTab()
         redraw()
         safeScan()
         QQ:RefreshGUI()
-    end)
-    button("Questie options", 120, -PAD - 78, "Opens Questie's own settings: icon theme, icon sizes and which quests Questie shows.", function()
-        local ok, O = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieOptions")
-        if ok and O and O.ToggleConfigWindow then O:ToggleConfigWindow() end
     end)
 
     showTab(currentTab)

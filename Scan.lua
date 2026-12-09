@@ -15,6 +15,7 @@ local cachedGeometry = ns.cachedGeometry
 local classOf = ns.classOf
 local compAt = ns.compAt
 local distYards = ns.distYards
+local routeYards = ns.routeYards
 local drawBlobs = ns.drawBlobs
 local dungeonHide = ns.dungeonHide
 local eachFrame = ns.eachFrame
@@ -192,8 +193,9 @@ local function scanZone()
     local py = playerYards()
     local groups = {}
     for _, it in ipairs(all) do
-        local dist = (py > 0 and not ns.DB.revealAll) and distYards(it.f) or nil
-        local near = ns.DB.revealAll or (dist ~= nil and dist <= py)
+        local everywhere = ns.DB.revealAll and it.kind ~= 4   -- available quests here are the "only nearby" ones
+        local dist = (py > 0 and not everywhere) and distYards(it.f) or nil
+        local near = everywhere or (dist ~= nil and dist <= py)
         local merged = ns.DB.groupMode ~= "quest" and it.kind ~= 4
         it.near = near
         local gk
@@ -560,10 +562,8 @@ function QQ:MinimapTick()
     end
     local radius = miniRadius()
     local halfW, halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
-    local nearY
-    if ns.DB.revealAll then nearY = 1e9
-    elseif ns.DB.showNearPlayer then nearY = (ns.DB.objPlayer or 0) / 100 * radius * 2
-    else nearY = -1 end
+    local availY = ns.DB.showNearPlayer and (ns.DB.objPlayer or 0) / 100 * radius * 2 or -1   -- "near" the character
+    local nearY = ns.DB.revealAll and 1e9 or availY   -- the same for objectives
     local sn, cs = math.sin(facing), math.cos(facing)
     local plevel = UnitLevel("player") or 1
     local groups, sigSum, sigN = {}, 0, 0
@@ -595,12 +595,16 @@ function QQ:MinimapTick()
                 onMap = dx * dx + dy * dy <= reach * reach
             end
             if d.Type == "available" then
-                hide = availForced(d) or dungeonHide(f) or (ns.DB.hideFarAvail and (dist == nil or dist > nearY))
+                hide = availForced(d) or dungeonHide(f) or (ns.DB.hideFarAvail and (dist == nil or dist > availY))
             elseif OBJECTIVE_TYPES[d.Type] then
                 ns.setGlow(f, true)
                 if dungeonHide(f) then hide = true
                 else
                     near = dist ~= nil and dist <= nearY
+                    if not near then   -- walking along its patrol route counts too
+                        local route = routeYards(f, px, py, pinst)
+                        near = route ~= nil and route <= nearY
+                    end
                     hide = not near
                     if onMap then
                         -- merged: one blob, the icons near the player show on top of it

@@ -1,5 +1,5 @@
 -- Blobs for Questie: Markers
--- Quest markers on the world map (and on the minimap, if wanted). The available ! and the turn-in ? get the
+-- Quest markers on the world map and on the minimap. The available ! and the turn-in ? get the
 -- addon's own picture with an outline
 -- in the quest-title colour of their difficulty (a green ? : turn it in before it goes grey), and quests that are
 -- new in WoW Classic Forever get a small infinity badge. Everything sits in a frame of its own above Questie's
@@ -95,10 +95,10 @@ local function unmark(f)
     end
 end
 
--- f: a Questie icon; plevel: the player's level. Minimap icons only with "On the minimap too".
+-- f: a Questie icon (on a map or the minimap); plevel: the player's level.
 local function markIcon(f, plevel)
     local d = f.data
-    if not (ns.DB and ns.DB.enabled and type(d) == "table" and (not f.miniMapIcon or ns.DB.markMinimap)
+    if not (ns.DB and ns.DB.enabled and type(d) == "table"
         and (d.Type == "available" or d.Type == "complete")) then
         unmark(f)
         return
@@ -163,7 +163,7 @@ local function markMinimapIcons()
     for _, names in pairs(qm.questIdFrames) do
         for _ in pairs(names) do n = n + 1 end
     end
-    local want = ns.DB.enabled and ns.DB.markMinimap and (ns.DB.colorAvail or ns.DB.markForever) and true or false
+    local want = ns.DB.enabled and (ns.DB.colorAvail or ns.DB.markForever) and true or false
     local sig = format("%s|%s|%s|%d|%d|%d", tostring(want), tostring(ns.DB.colorAvail), tostring(ns.DB.markForever), plevel, n, QQ.unloads or 0)
     if sig == miniSig then return end
     miniSig = sig

@@ -22,7 +22,8 @@ local pairs, ipairs, type, tostring, tonumber = pairs, ipairs, type, tostring, t
 local DEFAULTS = {
     enabled = true,
     showPanel = true,      -- the map buttons
-    revealAll = false,     -- show the plain Questie icons everywhere (the near settings do not matter then)
+    questTab = true,       -- our tab beside the quest log
+    revealAll = false,     -- show the objectives' plain Questie icons everywhere (the near settings do not matter for them then)
     showNearPlayer = true, -- show the plain Questie icons near the character (the blob stays under them)
     objPlayer = 10,        -- % of the map width around the character
     showNearMouse = true,  -- ... and around the mouse cursor on the map
@@ -32,15 +33,15 @@ local DEFAULTS = {
     shiftClick = true,     -- Shift + click on an objective / turn-in icon opens that quest's details in the quest log
     logDetails = true,     -- a quest's details open in the quest log: only that quest shows on the map
     panelCollapsed = false, -- the map buttons are folded to the arrow and the addon switch
-    hideFarAvail = false,  -- available quests follow the same rules as objectives; off = always shown
+    hideFarAvail = false,  -- available quests show only near the character or the mouse, as objectives do; off = always shown
     blobAlpha = 0.30,      -- strength of the blobs
     hideItemStarts = false, -- hide the available quests that start from an item dropped by a monster or object
     hidePvPQuests = false, -- hide the available PvP quests
     hideRepeatable = false, -- hide the available repeatable quests
     hideDungeonAvail = false, -- hide the available dungeon and raid quests
+    hideSpecialAvail = false, -- hide the available "side errands, donations [60]" (see isSpecialQuest)
     colorAvail = false,    -- the ! and ? get an outline in the quest-title colour of their difficulty (see Markers)
     markForever = true,    -- a small infinity badge on the ! and ? of quests that are new in WoW Classic Forever
-    markMinimap = true,    -- the outline and the badge on the minimap's ! and ? too
     blobsWorld = true,     -- blobs on the continent / world maps
     minimapBlobs = false,  -- the same rules (and blobs) on the minimap
     groupMode = "all",     -- "quest" (one blob per quest objective; the name is kept for saved settings), "all" (one unified blob) or "color" (one unified blob per color)
@@ -197,8 +198,39 @@ local function updateState()
     end
 end
 
+-- yards from a world position to the nearest part of an objective mob's patrol route (nil = no route here).
+-- Icons of one mob share the route table, so the answer for the last position is remembered per table.
+local routeCache = setmetatable({}, { __mode = "k" })
+local function routeYards(f, px, py, pinst)
+    local d = f.data
+    local paths = d and d.Type ~= "available" and d.waypointPaths
+    if type(paths) ~= "table" or not px then return nil end
+    local c = routeCache[paths]
+    if c and c.px == px and c.py == py and c.inst == pinst then return c.d end
+    local best
+    for _, path in ipairs(paths) do
+        local pts = type(path) == "table" and path.world
+        if type(pts) == "table" and path.instanceId == pinst then
+            for i = 1, #pts - 1 do
+                local a, b = pts[i], pts[i + 1]
+                local vx, vy = b.x - a.x, b.y - a.y
+                local len = vx * vx + vy * vy
+                local t = len > 0 and ((px - a.x) * vx + (py - a.y) * vy) / len or 0
+                if t < 0 then t = 0 elseif t > 1 then t = 1 end
+                local dx, dy = a.x + vx * t - px, a.y + vy * t - py
+                local q = dx * dx + dy * dy
+                if not best or q < best then best = q end
+            end
+        end
+    end
+    best = best and sqrt(best) or nil
+    if not c then c = {}; routeCache[paths] = c end   -- reused: the minimap asks every tick
+    c.px, c.py, c.inst, c.d = px, py, pinst, best
+    return best
+end
+
 -- yards from the player; icon positions never change, so their world position is worked out once
-local function distYards(f)
+local function spotYards(f)
     if not S.pmap or not f.UiMapID or not f.x or not f.y then return nil end
     if S.pwx and ns.HBD.GetWorldCoordinatesFromZone then
         -- Questie recycles icon frames: forget the cached position when the frame got a new place
@@ -219,6 +251,14 @@ local function distYards(f)
         return sqrt(dx * dx + dy * dy)
     end
     return ns.HBD:GetZoneDistance(S.pmap, S.px, S.py, f.UiMapID, f.x / 100, f.y / 100)
+end
+
+-- how near the player is to an icon: to its spot, or to any part of its patrol route
+local function distYards(f)
+    local spot = spotYards(f)
+    local route = routeYards(f, S.pwx, S.pwy, S.pinst)
+    if route and (not spot or route < spot) then return route end
+    return spot
 end
 
 ---------------------------------------------------------------------------
@@ -250,12 +290,20 @@ local function isInstanceQuest(id)
     return v
 end
 
+-- "Side errands, donations [60]": marked level 60, yet open from level 40 or lower: cloth donations, work orders, holiday and
+-- other side errands. They are no real level 60 content, and no quests of the character's level either.
+local function isSpecialQuest(q)
+    local lv, req = q and q.level, q and q.requiredLevel
+    return type(lv) == "number" and type(req) == "number" and lv >= 60 and req <= 40
+end
+
 local function availForced(d)
     if not d or d.Type ~= "available" then return false end
     if ns.DB.hideItemStarts and (d.StarterType == "itemFromMonster" or d.StarterType == "itemFromObject") then return true end
     if ns.DB.hidePvPQuests and d.Icon == (Questie and Questie.ICON_TYPE_PVPQUEST or 15) then return true end
     if ns.DB.hideRepeatable and d.QuestData and d.QuestData.IsRepeatable then return true end
     if ns.DB.hideDungeonAvail and isInstanceQuest(d.Id) then return true end
+    if ns.DB.hideSpecialAvail and isSpecialQuest(d.QuestData) then return true end
     return false
 end
 
@@ -300,7 +348,6 @@ local function availHide(f)
     if availForced(f.data) then return true end
     if not ns.DB.hideFarAvail then return false end
     if S.continent then return true end
-    if ns.DB.revealAll then return false end   -- everything is shown on the zone map
     if f._qqHide ~= nil then return f._qqHide end   -- the scan decided (blob membership)
     if f._qqCur then return false end               -- the mouse cursor is close to it
     if not S.pmap then return false end
@@ -721,6 +768,7 @@ ns.kindIcon = kindIcon
 ns.objKey = objKey
 ns.updateState = updateState
 ns.distYards = distYards
+ns.routeYards = routeYards
 ns.playerYards = playerYards
 ns.availForced = availForced
 ns.greenRange = greenRange

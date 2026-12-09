@@ -463,7 +463,7 @@ ns.forgetHooks[#ns.forgetHooks + 1] = function(f) miniHide(f, false) end
 
 local function ensureMini()
     if mini then return mini end
-    mini = CreateFrame("Frame", "BlobsForQuestieMinimap", Minimap)
+    mini = CreateFrame("Frame", "BlobsForQuestieBlobLayer", Minimap)   -- not named like a minimap button: button collectors would pick it up
     mini:SetPoint("CENTER", Minimap, "CENTER", 0, 0)   -- slides with the player (see MinimapSlide)
     mini:SetSize(Minimap:GetWidth(), Minimap:GetHeight())
     mini:SetFrameLevel((Minimap:GetFrameLevel() or 1))   -- below the icons (they are children of the minimap one level up)

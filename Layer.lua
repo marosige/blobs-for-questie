@@ -57,17 +57,34 @@ local function mixColor(m, col)
     return { c1[1] + (c2[1] - c1[1]) * t, c1[2] + (c2[2] - c1[2]) * t, c1[3] + (c2[3] - c1[3]) * t }
 end
 
--- a fill piece with a left-to-right colour gradient (newer clients take colour objects, older ones numbers)
+-- a gradient on a piece (newer clients take colour objects, older ones numbers); false when the client has none
+local function setGrad(t, r1, g1, b1, r2, g2, b2, a)
+    if CreateColor and t.SetGradient and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(r1, g1, b1, a), CreateColor(r2, g2, b2, a)) then return true end
+    if t.SetGradientAlpha and pcall(t.SetGradientAlpha, t, "HORIZONTAL", r1, g1, b1, a, r2, g2, b2, a) then return true end
+    return false
+end
+
+-- A plain colour on a piece. A piece that once had a gradient keeps it on some clients (a new colour texture or
+-- vertex colour does not clear it: the fill then shows stale colours or none), so it stays a gradient, of one colour.
+local function paintPlain(t, r, g, b, a)
+    if t._grad then
+        t:SetColorTexture(1, 1, 1, 1)
+        if setGrad(t, r, g, b, r, g, b, a) then return end
+        t._grad = nil
+        t:SetVertexColor(1, 1, 1, 1)
+    end
+    t:SetColorTexture(r, g, b, a)
+end
+
+-- a fill piece with a left-to-right colour gradient
 local function paintGradient(t, c1, c2, a)
     if c1[1] == c2[1] and c1[2] == c2[2] and c1[3] == c2[3] then
-        if t._grad then t._grad = nil; t:SetVertexColor(1, 1, 1, 1) end
-        t:SetColorTexture(c1[1], c1[2], c1[3], a)
+        paintPlain(t, c1[1], c1[2], c1[3], a)
         return
     end
     t:SetColorTexture(1, 1, 1, 1)
     t._grad = true
-    if CreateColor and t.SetGradient and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(c1[1], c1[2], c1[3], a), CreateColor(c2[1], c2[2], c2[3], a)) then return end
-    if t.SetGradientAlpha and pcall(t.SetGradientAlpha, t, "HORIZONTAL", c1[1], c1[2], c1[3], a, c2[1], c2[2], c2[3], a) then return end
+    if setGrad(t, c1[1], c1[2], c1[3], c2[1], c2[2], c2[3], a) then return end
     t._grad = nil
     t:SetVertexColor(1, 1, 1, 1)
     t:SetColorTexture((c1[1] + c2[1]) / 2, (c1[2] + c2[2]) / 2, (c1[3] + c2[3]) / 2, a)
@@ -139,8 +156,7 @@ local function lookBlob(f, blob)
             paintGradient(t, mixColor(t._mL, col), mixColor(t._mR or t._mL, col), a)
         else
             local hc = heatOn and areaColor(t._h, col) or col
-            if t._grad then t._grad = nil; t:SetVertexColor(1, 1, 1, 1) end
-            t:SetColorTexture(hc[1], hc[2], hc[3], a)
+            paintPlain(t, hc[1], hc[2], hc[3], a)
         end
     end
     local er, eg, eb = (col[1] + 1) / 2, (col[2] + 1) / 2, (col[3] + 1) / 2

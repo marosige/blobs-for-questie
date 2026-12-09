@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+### Fixed
+- Some blobs (large green ones) had no fill, or a stale one: a piece that once had a color gradient now keeps showing the right color when reused.
+- The minimap's blob layer is no longer named like a minimap button, so button collector addons leave it alone.
+
 ## 1.2.1
 
 ### Changed

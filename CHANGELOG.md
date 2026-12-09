@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+### Changed
+- Minimap blobs follow the same switches as the map: neighbor zones, dungeon goals at entrances and the "nearby" settings.
+- "Nearby" on the minimap means the same distance as on the map (percent of the zone's width), not of the small minimap.
+- Questie's icons always show on the minimap; only the blobs follow the settings.
+- Minimap blobs are half as strong as the map's blob strength.
+
 ## 1.2.0
 
 ### New

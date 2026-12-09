@@ -562,8 +562,14 @@ function QQ:MinimapTick()
     end
     local radius = miniRadius()
     local halfW, halfH = Minimap:GetWidth() / 2, Minimap:GetHeight() / 2
-    local availY = ns.DB.showNearPlayer and (ns.DB.objPlayer or 0) / 100 * radius * 2 or -1   -- "near" the character
-    local nearY = ns.DB.revealAll and 1e9 or availY   -- the same for objectives
+    -- "near" the character: the same yards as on the zone map (percent of the zone's width, not of the tiny minimap)
+    local pzone = ns.HBD.GetPlayerZone and ns.HBD:GetPlayerZone() or nil
+    local zoneW = 3000
+    if pzone and ns.HBD.GetZoneSize then
+        local w = ns.HBD:GetZoneSize(pzone)
+        if type(w) == "number" and w > 0 then zoneW = w end
+    end
+    local nearY = ns.DB.revealAll and 1e9 or (ns.DB.showNearPlayer and (ns.DB.objPlayer or 0) / 100 * zoneW or -1)
     local sn, cs = math.sin(facing), math.cos(facing)
     local plevel = UnitLevel("player") or 1
     local groups, sigSum, sigN = {}, 0, 0
@@ -583,7 +589,7 @@ function QQ:MinimapTick()
     for _, f in ipairs(miniList) do
         local d = f.data
         if f.miniMapIcon and d then
-            local hide, near, onMap, mx, my = false, true, false, 0, 0
+            local near, onMap, mx, my = true, false, 0, 0
             local wx, wy, inst = ns.HBD:GetWorldCoordinatesFromZone(f.x / 100, f.y / 100, f.UiMapID)
             local dist
             if wx and inst == pinst then
@@ -594,18 +600,17 @@ function QQ:MinimapTick()
                 mx, my = halfW + dx / radius * halfW, halfH + dy / radius * halfH   -- pixels from the minimap's top left
                 onMap = dx * dx + dy * dy <= reach * reach
             end
-            if d.Type == "available" then
-                hide = availForced(d) or dungeonHide(f) or (ns.DB.hideFarAvail and (dist == nil or dist > availY))
-            elseif OBJECTIVE_TYPES[d.Type] then
+            -- the icons always stay as Questie draws them; the settings decide which spots form blobs
+            if OBJECTIVE_TYPES[d.Type] then
                 ns.setGlow(f, true)
-                if dungeonHide(f) then hide = true
-                else
+                -- neighbouring zones follow the zone map's switch; a city counts as part of its zone
+                local foreign = ns.DB.hideOtherZones and pzone and f.UiMapID ~= pzone and ns.CITY_IN[f.UiMapID] ~= pzone
+                if not (foreign or dungeonHide(f)) then
                     near = dist ~= nil and dist <= nearY
                     if not near then   -- walking along its patrol route counts too
                         local route = routeYards(f, px, py, pinst)
                         near = route ~= nil and route <= nearY
                     end
-                    hide = not near
                     if onMap then
                         -- merged: one blob, the icons near the player show on top of it
                         local step = heatStep(d, plevel)
@@ -653,13 +658,13 @@ function QQ:MinimapTick()
                     end
                 end
             end
-            miniHide(f, hide)
+            miniHide(f, false)
         end
     end
     -- redraw only when something moved
     local cl = ns.DB.colorAll
     local key = sigSum .. ":" .. sigN .. "|" .. ns.DB.colorMode .. "|" .. ns.DB.groupMode .. "|" .. ns.DB.blobAlpha .. "|" .. floor(radius)
-        .. "|" .. format("%.3f%.3f%.3f", cl[1], cl[2], cl[3]) .. "|" .. format("%.2f,%.2f", refx, refy)
+        .. "|" .. (ns.DB.hideOtherZones and "z" or "Z") .. (pzone or 0) .. "|" .. format("%.3f%.3f%.3f", cl[1], cl[2], cl[3]) .. "|" .. format("%.2f,%.2f", refx, refy)
     for _, k in ipairs({ "kill", "loot", "other" }) do local c = ns.DB.colors[k]; key = key .. format("%.3f%.3f%.3f", c[1], c[2], c[3]) end
     if key ~= m._sig then
         m._sig = key
@@ -679,6 +684,7 @@ function QQ:MinimapTick()
         m:SetSize(halfW * 2, halfH * 2)
         m:ClearAllPoints()
         m:SetPoint("CENTER", Minimap, "CENTER", (px - refx) / radius * halfW, -(py - refy) / radius * halfH)
+        m.alphaMul = 0.5   -- half the strength of the map's blobs
         drawBlobs(m, list, halfW * 2, halfH * 2)
         for _, b in ipairs(list) do lookBlob(m, b) end
         S.continent = cont

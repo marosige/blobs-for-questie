@@ -128,8 +128,9 @@ end
 local function lookBlob(f, blob)
     local c = blob.c
     if not c.t1 then return end
-    local a = min(ns.DB.blobAlpha, 0.7)
-    local la = min(1, ns.DB.blobAlpha * 3)   -- the outline follows the blob strength too
+    local mul = f.alphaMul or 1   -- the minimap's layer is fainter
+    local a = min(ns.DB.blobAlpha, 0.7) * mul
+    local la = min(1, ns.DB.blobAlpha * 3) * mul   -- the outline follows the blob strength too
     local col = c.col
     local heatOn = ns.DB.colorMode ~= "single" or c.heat
     for i = c.t1, c.t2 do

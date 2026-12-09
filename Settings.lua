@@ -409,7 +409,7 @@ local function buildGUI()
     check(p, -PH - 338, "blobsWorld", "Blobs on continent and world maps",
         "Shows one blob for each zone on the continent and world maps. When off, these maps show no blobs.", redraw)
     check(p, -PH - 364, "minimapBlobs", "Blobs on the minimap",
-        "Far objectives on the minimap become blobs too, with the same colors and grouping. When off, the minimap looks as Questie draws it.")
+        "Objectives on the minimap become blobs too, with the same colors, grouping and show / hide settings (half as strong as on the map). Questie's icons always stay on the minimap. When off, the minimap looks as Questie draws it.")
 
     local DEMO_SCALE = 2.4   -- demo strips: pixels per percent of the map width
 

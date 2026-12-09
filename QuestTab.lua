@@ -276,7 +276,7 @@ local function fill(p)
     divider()
     caption("Also show on the map")
     toggle("hideOtherZones", "Neighbor zones", ICONS .. "zones.png", { invert = true })
-    toggle("hideDungeonQuests", "Dungeon goals at entrances", GAMEICON .. "INV_Misc_Key_03", { invert = true })
+    toggle("hideDungeonQuests", "Dungeon goals at entrances", (ns.dungeonPicture()), { invert = true })
 
     divider()
     -- what shows everywhere and what only nearby ------------------------------------------------

@@ -527,7 +527,7 @@ local function buildGUI()
         nil, ICONS .. "zones.png", true)
     check(p, -PH - 224, "hideDungeonQuests", "Dungeon goals at entrances",
         "Questie draws the objectives of dungeon quests at the dungeon's entrance. When off, those icons are hidden on zone, continent and world maps, and on the minimap when it shows blobs.",
-        nil, "Interface\\Icons\\INV_Misc_Key_03", true)
+        nil, (ns.dungeonPicture()), true)
 
     makeHeader(p, X, -PH - 266, "Focus on a quest or objective on the map")
     local hover = check(p, -PH - 288, "hoverShow", "Pointing at an icon shows all spots of that objective",

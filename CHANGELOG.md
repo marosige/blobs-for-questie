@@ -13,7 +13,8 @@
 - Settings window, Questie icons tab: "Show quest objectives" Everywhere / Nearby, then "Nearby means" (around your character, around the mouse, each with its radius) for objectives and available quests alike, then "Also show on the map" (neighbor zones, dungeon goals at entrances). With both of the nearby switches off, Nearby reads "Nowhere".
 - The blob color and grouping choices show the same pictures as the map buttons and the quest log tab; the quest types use the same names and pictures as the quest log tab.
 - The quest focus switches have their own section title, "Focus on a quest or objective on the map", and pictures.
-- The settings window's on/off switch is gold, like on the quest log tab; "Dungeon and raid" shows the game's instance sign instead of a key.
+- The settings window's on/off switch is gold, like on the quest log tab; "Dungeon and raid" and "Dungeon goals at entrances" show the game's instance sign instead of a key.
+- "Outline the ! and ? by difficulty" is on by default for new installs (a saved choice stays; "Defaults" turns it on).
 - The quest markers always show on the minimap too; the separate checkbox is gone.
 - The bottom of the settings window has three checkboxes in one line: Minimap button, Map button and Map tab. The "Questie options" button is gone (Questie's own settings open from Questie).
 

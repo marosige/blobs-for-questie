@@ -108,10 +108,14 @@ local function objectiveKeyOf(fr)
     if type(d) ~= "table" or not d.Id or d.ObjectiveIndex == nil then return nil end
     return d.Id .. ":" .. d.ObjectiveIndex
 end
--- Questie recycles its icon frames: until the next scan a blob may still list a frame that now shows another icon
--- (another quest, a town icon, even a minimap icon, which no scan of the map would show again). Those are left alone.
--- (A minimap icon may carry the very same data: Questie shares it between an icon and its minimap twin.)
-local function current(it) return not it.f.miniMapIcon and (it.d == nil or it.f.data == it.d) end
+-- Questie recycles its icon frames: until the next scan a blob may still list a frame that went back to Questie's pool
+-- or now shows another icon (another quest, a town icon, even a minimap icon, which no scan of the map would show
+-- again). Those are left alone. The data alone does not tell: Unload leaves it on the frame, and an icon and its
+-- minimap twin share it. Every unload counts up the frame's _qqGen (see forgetFrame in Core).
+local function current(it)
+    local f = it.f
+    return not f.miniMapIcon and (it.gen == nil or (f._qqGen or 0) == it.gen) and (it.d == nil or f.data == it.d)
+end
 local function setBlobShown(blob, show)
     local fq, fk = QQ.focusQuest, QQ.focusKey   -- only that quest's / that objective's icons stay
     for _, it in ipairs(blob.items) do

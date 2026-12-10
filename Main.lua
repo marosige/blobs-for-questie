@@ -31,15 +31,33 @@ local function setup()
         return false, (ns.HBD and "" or "HereBeDragons ") .. (ns.QuestieMap and "" or "QuestieMap ") .. (Questie and "" or "Questie ")
     end
 
-    -- Questie's "Show on map" pulse (newer Questie only): the pulsed icons show even where a blob stands for them
+    -- Questie's "Show on map" pulse (newer Questie only): the pulsed icons show even where a blob stands for them.
+    -- Ahead of Questie's own code, which pulses only the icons it sees shown (FlashQuest picks them before Flash).
     if QuestieLoader then
         local okf, flash = pcall(QuestieLoader.ImportModule, QuestieLoader, "MapIconFlash")
         if okf and type(flash) == "table" and type(flash.Flash) == "function" and not ns.flashHooked then
             ns.flashHooked = true
-            hooksecurefunc(flash, "Flash", function(frames)
+            local function reveal(frames)
                 local ok, err = pcall(ns.flashShow, frames)
                 if not ok then reportError("Questie's icon pulse: " .. tostring(err)) end
-            end)
+            end
+            local flashFn = flash.Flash
+            flash.Flash = function(frames, ...)
+                reveal(frames)
+                return flashFn(frames, ...)
+            end
+            if type(flash.FlashQuest) == "function" then
+                local flashQuestFn = flash.FlashQuest
+                flash.FlashQuest = function(questId, ...)
+                    local names = ns.QuestieMap and ns.QuestieMap.questIdFrames and ns.QuestieMap.questIdFrames[questId]
+                    if type(names) == "table" then
+                        local list = {}
+                        for _, name in pairs(names) do list[#list + 1] = _G[name] end
+                        reveal(list)
+                    end
+                    return flashQuestFn(questId, ...)
+                end
+            end
         end
     end
 

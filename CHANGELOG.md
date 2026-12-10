@@ -15,12 +15,12 @@
 - "Defaults" in the settings window: an earlier click's timer no longer takes back a later "Sure?".
 - The color and grouping pictures (map buttons, quest log tab, settings window) no longer keep an old color gradient after switching to one color.
 - Blobs follow Questie's own icon switches within a second (the tracker focus with "hide unfocused objectives", hiding or showing a quest, exploring an area); before, they changed only once you moved or the map changed.
-- A Questie icon could turn invisible and unclickable, on the minimap until Questie redrew it, when Questie reused the frame of a blob icon while the mouse moved over the map.
+- A Questie icon could turn invisible and unclickable, on the minimap until Questie redrew it, when Questie took back or reused the frame of a blob icon while the mouse moved over the map.
 - Opening the map: quest givers, turn-ins and town icons no longer hide for a moment because a quest's details were open the last time.
 - Town icons with a patrol route (a wandering vendor, say), hidden for a neighbor zone or a quest in focus, stay hidden when Questie shows its icons again (an area explored, its icons switched on); before, they came back until you moved.
 - In a game client that cannot bend textures, the cells along a blob's edge took the blob's base color instead of its kind, level or drop-rate colors.
 - Settings window: the blob preview could show at full strength instead of the "Blob strength" setting.
-- Questie's "Show on map" (tracker, Journey): the quest's icons standing in a blob show while Questie pulses them. Before, every other icon vanished and the pulsed ones stayed hidden, so nothing could be seen.
+- Questie's "Show on map" (tracker, Journey): the quest's icons standing in a blob show while Questie pulses them, those with a patrol route too. Before, every other icon vanished and the pulsed ones stayed hidden, so nothing could be seen.
 - Minimap: icons Questie hides itself (a hidden quest, "only show the focused quest's objectives", its minimap icons switched off) no longer form minimap blobs.
 
 ## 1.2.2

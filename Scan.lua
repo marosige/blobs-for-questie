@@ -179,7 +179,7 @@ local function scanZone()
             end
             local isAvail = t == "available"
             ns.setGlow(f, not isAvail)   -- on a blob: no Questie glow behind the icon
-            all[#all + 1] = { f = f, d = d, x = mx * W / 100, y = my * H / 100, mx = mx, my = my, kind = isAvail and 4 or classOf(d.Icon),
+            all[#all + 1] = { f = f, d = d, gen = f._qqGen or 0, x = mx * W / 100, y = my * H / 100, mx = mx, my = my, kind = isAvail and 4 or classOf(d.Icon),
                 obj = isAvail and "AVAIL" or objKey(d), step = heatStep(d, plevel),
                 extra = (not isAvail) and patrolPoints(f, W, H, max(W * 0.026, 14) * 0.7 * 0.8, other and S.viewMap) or nil }
         elseif f._qqHid then
@@ -592,7 +592,8 @@ function QQ:MinimapTick()
     for _, f in ipairs(miniList) do
         local d = f.data
         if f.miniMapIcon and d then
-            local near, onMap, mx, my = true, false, 0, 0
+            local near, onMap, mx, my   -- near: set below, where the spot forms a blob
+            onMap, mx, my = false, 0, 0
             local wx, wy, inst = ns.HBD:GetWorldCoordinatesFromZone(f.x / 100, f.y / 100, f.UiMapID)
             local dist
             if wx and inst == pinst then

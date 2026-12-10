@@ -463,7 +463,7 @@ end
 -- scans ask for a fresh one, the hover queue reuses it.
 local function questieHides(f, fresh)
     local d = f.data
-    if not d then return true end   -- unloaded meanwhile (back in Questie's pool): not ours to touch
+    if not d then return true end   -- no icon on the frame (Questie's pool gives one its data when it is drawn): not ours
     if d.Type == "manual" then
         -- town icons follow only Questie's map switches; Questie never asks ShouldBeHidden for them
         local p = Questie and Questie.db and Questie.db.profile
@@ -507,15 +507,16 @@ local function applyHide(f, hide, fresh)
     end
 end
 
--- After Questie's MapIconFlash.Flash: of the icons it pulses (shown ones), those hidden by us show until the pulse is
--- over; a scan afterwards hides them again. (Icons we hid with FakeHide, the ones with a patrol route, are hidden to
--- Questie as well, so it leaves them out.)
+-- Before Questie's MapIconFlash picks the icons to pulse: those hidden by us show until the pulse is over, a scan
+-- afterwards hides them again. Before, not after: Questie pulses only icons it sees shown, and the ones with a patrol
+-- route we hide with its own FakeHide.
 local function flashShow(frames)
     if type(frames) ~= "table" or not (ns.DB and ns.DB.enabled) then return end
     local t = (GetTime and GetTime() or 0) + FLASH_SECONDS
     local any = false
     for _, f in pairs(frames) do
-        if type(f) == "table" and f.data and not f.miniMapIcon and not f.hidden and f._qqAlpha ~= nil then
+        if type(f) == "table" and f.data and not f.miniMapIcon and (f._qqAlpha ~= nil or (f.hidden and f._qqHid))
+            and not questieHides(f, true) then
             flashUntil[f] = t
             applyHide(f, false)
             any = true
@@ -616,6 +617,8 @@ local function forgetFrame(f)
     if f._qqAlpha ~= nil then f:SetAlpha(f._qqAlpha); f:EnableMouse(true) end
     f._qqAlpha, f._qqHid, f._qqHide, f._qqQH, f._qqCur, f._qqwx, f._qqtv = nil, nil, nil, nil, nil, nil, nil
     f._qqQueued = nil   -- a hide still waiting in the queue (see Layer) was for the old icon
+    -- Unload keeps the frame's data until the frame is drawn again: blob items tell the icon by this count instead
+    f._qqGen = (f._qqGen or 0) + 1
     flashUntil[f] = nil
     f._qqShowHook = nil   -- Unload cleared the OnShow script, and our hook with it
     for _, fn in ipairs(forgetHooks) do fn(f) end

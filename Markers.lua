@@ -118,7 +118,9 @@ local function ensureMark(f)
 end
 
 -- takes our marker away and gives Questie's picture back
-local function unmark(f)
+-- unloading: Questie handed the frame back to its pool. Its Unload hid the badge, and the next icon drawn on the frame
+-- shows one only if it is a starter itself; the old icon's data is still on the frame, so it must not bring it back.
+local function unmark(f, unloading)
     local m = f._qqMark
     if m and m:IsShown() then m:Hide() end
     if f._qqHit then f._qqHit = nil; f:SetHitRectInsets(0, 0, 0, 0) end
@@ -126,7 +128,7 @@ local function unmark(f)
         f._qqGlyph = nil
         if f.texture and f.texture.Show then f.texture:Show() end
     end
-    questieOverlay(f, false)
+    if unloading then f._qqNoOver = nil else questieOverlay(f, false) end
 end
 
 -- f: a Questie icon (on a map or the minimap); plevel: the player's level.
@@ -185,7 +187,7 @@ local function markIcon(f, plevel)
 end
 
 -- Questie hands the frame to another icon: nothing of ours stays on it
-ns.forgetHooks[#ns.forgetHooks + 1] = unmark
+ns.forgetHooks[#ns.forgetHooks + 1] = function(f) unmark(f, true) end
 
 -- The minimap's icons, whether the world map is open or not: checked every second, worked through only when
 -- Questie's icons, the player's level or the settings changed.

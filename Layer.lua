@@ -108,15 +108,21 @@ local function objectiveKeyOf(fr)
     if type(d) ~= "table" or not d.Id or d.ObjectiveIndex == nil then return nil end
     return d.Id .. ":" .. d.ObjectiveIndex
 end
+-- Questie recycles its icon frames: until the next scan a blob may still list a frame that now shows another icon
+-- (another quest, a town icon, even a minimap icon, which no scan of the map would show again). Those are left alone.
+-- (A minimap icon may carry the very same data: Questie shares it between an icon and its minimap twin.)
+local function current(it) return not it.f.miniMapIcon and (it.d == nil or it.f.data == it.d) end
 local function setBlobShown(blob, show)
     local fq, fk = QQ.focusQuest, QQ.focusKey   -- only that quest's / that objective's icons stay
     for _, it in ipairs(blob.items) do
-        if fq then
-            queueHide(it.f, not (it.f.data and it.f.data.Id == fq))
-        elseif fk then
-            queueHide(it.f, objectiveKeyOf(it.f) ~= fk)
-        else
-            queueHide(it.f, not (show or it.near or it.f._qqCur))
+        if current(it) then
+            if fq then
+                queueHide(it.f, not (it.f.data and it.f.data.Id == fq))
+            elseif fk then
+                queueHide(it.f, objectiveKeyOf(it.f) ~= fk)
+            else
+                queueHide(it.f, not (show or it.near or it.f._qqCur))
+            end
         end
     end
 end
@@ -127,8 +133,10 @@ local function flushPending(budgetMs)
     local done = 0
     for i = 1, pendingN do
         local fr = pending[i]
-        fr._qqQueued = nil
-        applyHide(fr, fr._qqHide and true or false)
+        if fr._qqQueued then   -- cleared when Questie recycled the frame meanwhile (or when it is listed twice)
+            fr._qqQueued = nil
+            applyHide(fr, fr._qqHide and true or false)
+        end
         pending[i] = nil
         done = i
         if clock and clock() - t0 > budgetMs then break end
@@ -571,6 +579,14 @@ local function updateQuestFocus()
     end
 end
 
+-- The driver below runs only while the map is shown: when the map opens again the focus can still name the quest of
+-- the last time. The map's OnShow brings it up to date before its first scan.
+function ns.syncQuestFocus()
+    if not (ns.DB and ns.DB.enabled) then return end
+    local ok, err = pcall(updateQuestFocus)
+    if not ok then reportError("quest log focus: " .. tostring(err)) end
+end
+
 function ns.startQuestFocus()
     if qstate.driver or not WorldMapFrame then return end
     local d = CreateFrame("Frame", nil, WorldMapFrame)   -- runs only while the map is shown
@@ -623,21 +639,23 @@ function QQ:HoverTick(f, elapsed)
             if not b.near then
                 local changed = false
                 for _, it in ipairs(b.items) do
-                    local fr = it.f
-                    local dx, dy = it.x - px, it.y - py   -- where the scan put it on this map (icons of other maps too)
-                    local on = rad > 0 and (dx * dx + dy * dy) <= r2
-                    -- the mouse anywhere along its patrol route counts too: Questie draws the route with the icon
-                    if not on and rad > 0 and it.extra then
-                        for _, e in ipairs(it.extra) do
-                            local ex, ey = e[3] - px, e[4] - py
-                            if ex * ex + ey * ey <= r2 then on = true; break end
+                    if current(it) then
+                        local fr = it.f
+                        local dx, dy = it.x - px, it.y - py   -- where the scan put it on this map (icons of other maps too)
+                        local on = rad > 0 and (dx * dx + dy * dy) <= r2
+                        -- the mouse anywhere along its patrol route counts too: Questie draws the route with the icon
+                        if not on and rad > 0 and it.extra then
+                            for _, e in ipairs(it.extra) do
+                                local ex, ey = e[3] - px, e[4] - py
+                                if ex * ex + ey * ey <= r2 then on = true; break end
+                            end
                         end
+                        if not on and hovKey then   -- the same objective as the hovered icon
+                            local d = fr.data
+                            on = (d and d.Id and d.ObjectiveIndex ~= nil and (d.Id .. ":" .. d.ObjectiveIndex) == hovKey) and true or false
+                        end
+                        if (fr._qqCur or false) ~= on then fr._qqCur = on or nil; changed = true end
                     end
-                    if not on and hovKey then   -- the same objective as the hovered icon
-                        local d = fr.data
-                        on = (d and d.Id and d.ObjectiveIndex ~= nil and (d.Id .. ":" .. d.ObjectiveIndex) == hovKey) and true or false
-                    end
-                    if (fr._qqCur or false) ~= on then fr._qqCur = on or nil; changed = true end
                 end
                 if changed then setBlobShown(b, false) end
             end

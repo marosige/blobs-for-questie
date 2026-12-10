@@ -179,7 +179,7 @@ local function scanZone()
             end
             local isAvail = t == "available"
             ns.setGlow(f, not isAvail)   -- on a blob: no Questie glow behind the icon
-            all[#all + 1] = { f = f, x = mx * W / 100, y = my * H / 100, mx = mx, my = my, kind = isAvail and 4 or classOf(d.Icon),
+            all[#all + 1] = { f = f, d = d, x = mx * W / 100, y = my * H / 100, mx = mx, my = my, kind = isAvail and 4 or classOf(d.Icon),
                 obj = isAvail and "AVAIL" or objKey(d), step = heatStep(d, plevel),
                 extra = (not isAvail) and patrolPoints(f, W, H, max(W * 0.026, 14) * 0.7 * 0.8, other and S.viewMap) or nil }
         elseif f._qqHid then

@@ -580,6 +580,7 @@ local function forgetFrame(f)
     noGlow[f] = nil
     if f._qqAlpha ~= nil then f:SetAlpha(f._qqAlpha); f:EnableMouse(true) end
     f._qqAlpha, f._qqHid, f._qqHide, f._qqQH, f._qqCur, f._qqwx, f._qqtv = nil, nil, nil, nil, nil, nil, nil
+    f._qqQueued = nil   -- a hide still waiting in the queue (see Layer) was for the old icon
     f._qqShowHook = nil   -- Unload cleared the OnShow script, and our hook with it
     for _, fn in ipairs(forgetHooks) do fn(f) end
     QQ.unloads = (QQ.unloads or 0) + 1   -- the map ticker rescans once Questie has redrawn icons
@@ -598,7 +599,15 @@ local function hookFrame(f)
         f._qqHooked = true
         f._qqOrig = f.ShouldBeHidden
         f.ShouldBeHidden = function(self)
-            if self._qqOrig and self:_qqOrig() then return true end
+            local qh = (self._qqOrig and self:_qqOrig()) and true or false
+            if not self.miniMapIcon then
+                -- Questie asks on its own as well (tracker focus, a quest hidden or shown again, an area explored) and
+                -- hides or shows the icon by the answer. When its own opinion changed, the map ticker rescans: until
+                -- then our last decision (made while Questie hid the icon) would stand.
+                if self._qqQH ~= nil and self._qqQH ~= qh then QQ.questieFlips = (QQ.questieFlips or 0) + 1 end
+                self._qqQH = qh
+            end
+            if qh then return true end
             if self.miniMapIcon then return false end   -- the minimap has rules of its own (see Minimap)
             if ns.DB and ns.DB.enabled and S.viewMap and wantHide(self) then
                 self._qqHid = true   -- Questie hides it now because of us: a scan (or /blob off) may show it again

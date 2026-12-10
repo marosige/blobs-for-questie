@@ -9,6 +9,9 @@
 - Blob shapes no longer drawn are freed after a few minutes instead of staying in memory until logout (with "None" grouping, one per objective).
 - "Defaults" in the settings window: an earlier click's timer no longer takes back a later "Sure?".
 - The color and grouping pictures (map buttons, quest log tab, settings window) no longer keep an old color gradient after switching to one color.
+- Blobs follow Questie's own icon switches within a second (the tracker focus with "hide unfocused objectives", hiding or showing a quest, exploring an area); before, they changed only once you moved or the map changed.
+- A Questie icon could turn invisible and unclickable, on the minimap until Questie redrew it, when Questie reused the frame of a blob icon while the mouse moved over the map.
+- Opening the map: quest givers, turn-ins and town icons no longer hide for a moment because a quest's details were open the last time.
 
 ## 1.2.2
 

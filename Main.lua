@@ -32,7 +32,12 @@ local function setup()
     end
 
     if WorldMapFrame then
-        WorldMapFrame:HookScript("OnShow", function() C_Timer.After(0.05, safeScan) end)
+        WorldMapFrame:HookScript("OnShow", function()
+            C_Timer.After(0.05, function()
+                if ns.syncQuestFocus then ns.syncQuestFocus() end   -- the focus of the last time the map was open
+                safeScan()
+            end)
+        end)
         WorldMapFrame:HookScript("OnHide", function() QQ:ClearCursor() end)
         if WorldMapFrame.OnMapChanged then
             hooksecurefunc(WorldMapFrame, "OnMapChanged", function() C_Timer.After(0.05, safeScan) end)
@@ -110,8 +115,10 @@ local function setup()
         local px, py = 0, 0
         local x, y = ns.HBD:GetPlayerZonePosition()
         if x and y then px, py = floor(x * 200), floor(y * 200) end
-        -- QQ.unloads: Questie gave icon frames back to its pool (it redraws them), even if their count stays the same
-        local sig = format("%s|%d|%d|%d|%d", tostring(WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()), frames, px, py, QQ.unloads or 0)
+        -- QQ.unloads: Questie gave icon frames back to its pool (it redraws them), even if their count stays the same;
+        -- QQ.questieFlips: Questie changed its mind about an icon (see hookFrame)
+        local sig = format("%s|%d|%d|%d|%d|%d", tostring(WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()), frames, px, py,
+            QQ.unloads or 0, QQ.questieFlips or 0)
         if sig ~= QQ._tickSig then
             QQ._tickSig = sig
             safeScan()

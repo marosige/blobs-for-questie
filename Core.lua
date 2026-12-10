@@ -50,8 +50,9 @@ local DEFAULTS = {
     colorAll = { 0.10, 0.28, 0.70 },   -- the "single" colour (dark blue, like the game's own quest blobs)
     -- the "kind" colours. Loot by drop rate like a traffic light: loot = good (80% and up, green), lootMid (55-80%,
     -- yellow), lootMidLow (40-55%, orange), lootLow = poor (under 40%, red); kill blue and other white, never read as a rate
+    -- party = the objectives of party members' quests (violet like party chat, in every colour mode, fainter)
     colors = { kill = { 0.15, 0.55, 0.95 }, loot = { 0.20, 0.75, 0.25 }, lootMid = { 0.98, 0.84, 0.12 }, lootMidLow = { 0.97, 0.50, 0.08 },
-        lootLow = { 0.86, 0.14, 0.14 }, other = { 0.95, 0.95, 0.95 } },
+        lootLow = { 0.86, 0.14, 0.14 }, other = { 0.95, 0.95, 0.95 }, party = { 0.70, 0.45, 1.00 } },
     hideDungeonQuests = true,    -- hide quest icons drawn at dungeon entrances for things inside the dungeon
     hideOtherZones = true, -- zone map: hide the Questie icons of neighbouring zones
 }
@@ -148,6 +149,11 @@ end
 
 local function objKey(d)
     return tostring(d.Id) .. ":" .. tostring(d.ObjectiveIndex)
+end
+
+-- an objective of a party member's quest (Questie draws those too, at half strength)
+local function isParty(d)
+    return type(d) == "table" and type(d.ObjectiveData) == "table" and d.ObjectiveData.IsPartyObjective and true or false
 end
 
 local function yardsPerFrac(map)
@@ -766,7 +772,7 @@ local function onMouse(_, event, button)
     if C_QuestLog and C_QuestLog.IsOnQuest and not C_QuestLog.IsOnQuest(d.Id) then
         -- Questie also draws the objectives of party members: no details to open, so say why
         local name = d.QuestData.name or ("quest " .. d.Id)
-        local party = d.ObjectiveData and d.ObjectiveData.IsPartyObjective
+        local party = isParty(d)
         say(name .. " is not in your quest log" .. (party and " (a party member's quest)." or "."))
         return
     end
@@ -820,6 +826,7 @@ ns.initDB = initDB
 ns.classOf = classOf
 ns.kindIcon = kindIcon
 ns.objKey = objKey
+ns.isParty = isParty
 ns.updateState = updateState
 ns.distYards = distYards
 ns.routeYards = routeYards

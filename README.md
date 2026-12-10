@@ -8,7 +8,7 @@ An unofficial addon for **Questie** that declutters the map: far quest objective
 
 - **Blobs instead of far icons:** quest objectives far from you turn into soft blobs that follow their spawn points, so the map stays readable with a full quest log. Walking mobs include their whole patrol route, and coming near any part of it (with your character or the mouse) shows the mob's icon and route.
 - **Questie's own icons where it matters:** near your character and around the mouse pointer you see the normal Questie icons, with Questie's own tooltips. Both distances are yours to set, and they are what "Nearby" means for available quests too. You can also show the objectives' icons everywhere.
-- **Colors:** blobs can be colored by quest level (like quest titles in the game), by objective (kill blue, other white, loot) or all in one color. Loot is shaded by drop rate like a traffic light (green 80% and up, yellow 55-80%, orange 40-55%, red under 40%), so you see where farming is slow. All colors can be changed.
+- **Colors:** blobs can be colored by quest level (like quest titles in the game), by objective (kill blue, other white, loot) or all in one color. Loot is shaded by drop rate like a traffic light (green 80% and up, yellow 55-80%, orange 40-55%, red under 40%), so you see where farming is slow. Party members' objectives get blobs of their own, fainter and in one party color (violet). All colors can be changed.
 - **Grouping:** none (every objective its own blob), all together (close objectives share one blob), or by color (one blob per color).
 - **Continent and world map:** one blob per zone.
 - **Minimap:** optional blobs on the minimap too.

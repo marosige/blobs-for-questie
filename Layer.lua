@@ -30,6 +30,12 @@ local function colorOf(kinds)
     return ns.DB.colors[key] or DEFAULTS.colors[key]
 end
 
+-- party members' objectives: one colour in every colour mode, at this share of the blob strength
+local PARTY_ALPHA = 0.5
+local function partyColor()
+    return ns.DB.colors.party or DEFAULTS.colors.party
+end
+
 -- loot colour of a drop-rate band (101 poor, 102 low, 103 mid, 104 good): four colours you choose
 local LOOT_BAND_KEYS = { [101] = "lootLow", [102] = "lootMidLow", [103] = "lootMid", [104] = "loot" }
 local function lootBandColor(band)
@@ -157,11 +163,11 @@ end
 local function lookBlob(f, blob)
     local c = blob.c
     if not c.t1 then return end
-    local mul = f.alphaMul or 1   -- the minimap's layer is fainter
+    local mul = (f.alphaMul or 1) * (blob.party and PARTY_ALPHA or 1)   -- the minimap's layer and party blobs are fainter
     local a = min(ns.DB.blobAlpha, 0.7) * mul
     local la = min(1, ns.DB.blobAlpha * 3) * mul   -- the outline follows the blob strength too
     local col = c.col
-    local heatOn = ns.DB.colorMode ~= "single" or c.heat
+    local heatOn = not blob.party and (ns.DB.colorMode ~= "single" or c.heat)
     for i = c.t1, c.t2 do
         local t = f.tex[i]
         if heatOn and t._mL then
@@ -265,11 +271,11 @@ local function drawBlobs(f, list, W, H)
 
     local function drawOne(blob)
         local c = blob.c
-        c.col = colorOf(c.kinds)
+        c.col = blob.party and partyColor() or colorOf(c.kinds)
         c.t1 = ti + 1
         -- A blob small enough to have no whole cell inside (a lone objective) has only bent edge pieces: it is
         -- still a coloured blob, so "graded" must not depend on the rectangles.
-        local graded = (ns.DB.colorMode ~= "single" or c.heat) and (c.hrects or c.hpieces) and true or false
+        local graded = not blob.party and (ns.DB.colorMode ~= "single" or c.heat) and (c.hrects or c.hpieces) and true or false
         for _, r in ipairs(graded and (c.hrects or {}) or c.rects) do
             local x1, y1 = snap(max(r[1], 0)), snap(max(r[2], 0))
             local x2, y2 = snap(min(r[3], W)), snap(min(r[4], H))
@@ -371,7 +377,7 @@ local function drawBlobs(f, list, W, H)
 end
 
 -- what the colours of the drawn blobs depend on, besides their shapes
-local COLOR_KEYS = { "kill", "loot", "lootMid", "lootMidLow", "lootLow", "other" }
+local COLOR_KEYS = { "kill", "loot", "lootMid", "lootMidLow", "lootLow", "other", "party" }
 local function colorSig()
     local a, cs = ns.DB.colorAll, ns.DB.colors
     local s = format("%s|%.3f|%d|%.3f,%.3f,%.3f", ns.DB.colorMode, ns.DB.blobAlpha, greenRange(), a[1], a[2], a[3])

@@ -357,7 +357,7 @@ local function buildGUI()
     local rowKind = CreateFrame("Frame", nil, p)
     rowKind:SetPoint("TOPLEFT", X, rowY); rowKind:SetSize(CW, 20)
     for i, key in ipairs({ "kill", "loot", "other" }) do
-        local x0 = 4 + (i - 1) * 140
+        local x0 = 4 + (i - 1) * 110
         local ic = rowKind:CreateTexture(nil, "ARTWORK")
         ic:SetSize(18, 18); ic:SetPoint("LEFT", x0, 0)
         if i == 2 then lootEntry[#lootEntry + 1] = ic end
@@ -369,7 +369,12 @@ local function buildGUI()
         local sw = makeSwatch(rowKind, x0 + 70, -1, key, ({ "Kill", "Loot", "Other" })[i])
         if i == 2 then lootEntry[#lootEntry + 1] = fs; lootEntry[#lootEntry + 1] = sw end
     end
-    local rowLevel = makeHint(p, X + 4, rowY - 3, "The colors of quest titles in the game: grey (easy) to red (very hard).")
+    local rowLevel = makeHint(p, X + 4, rowY - 3, "Quest title colors: grey (easy) to red (very hard).", CW - 130)
+    -- party members' objectives: one colour in every mode (on the right of the row)
+    local pfs = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    pfs:SetPoint("TOPRIGHT", p, "TOPLEFT", X + CW - 40, rowY - 4)
+    pfs:SetText("Party")
+    makeSwatch(p, X + CW - 34, rowY - 1, "party", "Party members' objectives (in every color mode, half as strong)")
     widgets[#widgets + 1] = function()
         rowSingle:SetShown(ns.DB.colorMode == "single")
         rowKind:SetShown(ns.DB.colorMode == "kind")

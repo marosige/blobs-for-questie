@@ -179,8 +179,10 @@ local function scanZone()
             end
             local isAvail = t == "available"
             ns.setGlow(f, not isAvail)   -- on a blob: no Questie glow behind the icon
+            -- a party member's objective: a blob of its own, in the party colour (no heat steps)
+            local party = not isAvail and ns.isParty(d)
             all[#all + 1] = { f = f, d = d, gen = f._qqGen or 0, x = mx * W / 100, y = my * H / 100, mx = mx, my = my, kind = isAvail and 4 or classOf(d.Icon),
-                obj = isAvail and "AVAIL" or objKey(d), step = heatStep(d, plevel),
+                obj = isAvail and "AVAIL" or objKey(d), step = not party and heatStep(d, plevel) or nil, party = party,
                 extra = (not isAvail) and patrolPoints(f, W, H, max(W * 0.026, 14) * 0.7 * 0.8, other and S.viewMap) or nil }
         elseif f._qqHid then
             f._qqHide = nil
@@ -202,12 +204,13 @@ local function scanZone()
         local gk
         if it.kind == 4 then gk = "AVAIL"
         elseif ns.DB.groupMode == "quest" then gk = it.obj
-        elseif ns.DB.groupMode == "color" then gk = colorGroupKey(it.step)
+        elseif ns.DB.groupMode == "color" and not it.party then gk = colorGroupKey(it.step)
         else gk = "ALL" end
+        if it.party then gk = "P" .. gk end   -- never merged with your own objectives
         -- merged blobs stay ONE blob, the icons near the player show on top of it
         if not merged then gk = gk .. (near and "N" or "F") end
         local g = groups[gk]
-        if not g then g = { key = gk, near = near and not merged, noDraw = it.kind == 4, items = {}, pts = {}, seen = {} }; groups[gk] = g end
+        if not g then g = { key = gk, near = near and not merged, noDraw = it.kind == 4, party = it.party, items = {}, pts = {}, seen = {} }; groups[gk] = g end
         g.items[#g.items + 1] = it
         addPoint(g, floor(it.mx * 1.25) * 1000 + floor(it.my * 1.25), it.x, it.y, it.kind, it.step)   -- ~0.8% cells
         if it.extra then   -- the whole patrol route is part of the blob
@@ -225,7 +228,7 @@ local function scanZone()
             local G = cachedGeometry("Z|" .. key, g.pts, R, W, H)
             local blobs = {}
             for i, c in ipairs(G.comps) do
-                blobs[i] = { c = c, key = key .. "#" .. S.viewMap .. "#" .. i, items = {}, near = g.near, noDraw = g.noDraw }
+                blobs[i] = { c = c, key = key .. "#" .. S.viewMap .. "#" .. i, items = {}, near = g.near, noDraw = g.noDraw, party = g.party }
             end
             for _, it in ipairs(g.items) do
                 local b = blobs[compAt(G, it.x, it.y) or 1]
@@ -283,9 +286,12 @@ local function scanContinent()
             applyHide(f, true)
             local r = zoneRect(f.UiMapID)
             if not r then return end
-            local z = zones[f.UiMapID]
-            if not z then z = { pts = {}, seen = {} }; zones[f.UiMapID] = z end
-            local kd, st = classOf(d.Icon), heatStep(d, plevel)
+            -- a party member's objectives: a blob of their own per zone, in the party colour
+            local party = ns.isParty(d)
+            local zk = party and ("P" .. f.UiMapID) or f.UiMapID
+            local z = zones[zk]
+            if not z then z = { pts = {}, seen = {}, party = party }; zones[zk] = z end
+            local kd, st = classOf(d.Icon), not party and heatStep(d, plevel) or nil
             addPoint(z, floor(f.x * 0.8) * 1000 + floor(f.y * 0.8),
                 (r[1] + f.x / 100 * (r[2] - r[1])) * W, (r[3] + f.y / 100 * (r[4] - r[3])) * H, kd, st)
             local ex = patrolPoints(f, 100, 100, 1.5)   -- in map percent here: about every 1.5%
@@ -312,7 +318,7 @@ local function scanContinent()
       if #z.pts > 0 then
         local G = cachedGeometry("C|" .. map, z.pts, R, W, H)
         for i, c in ipairs(G.comps) do
-            list[#list + 1] = { c = c, key = "C|" .. map .. "#" .. i, items = {}, near = false }
+            list[#list + 1] = { c = c, key = "C|" .. map .. "#" .. i, items = {}, near = false, party = z.party }
         end
       end
     end
@@ -393,7 +399,7 @@ local MINIMAP_SIZE = {   -- diameter in yards per zoom level (as HereBeDragons-P
 local mini
 local miniList, miniListT = {}, -99
 local miniHidden = {}   -- minimap icons hidden by us
-local COLOR_KEYS = { "kill", "loot", "lootMid", "lootMidLow", "lootLow", "other" }   -- the colours the drawn blobs use (see Layer)
+local COLOR_KEYS = { "kill", "loot", "lootMid", "lootMidLow", "lootLow", "other", "party" }   -- the colours the drawn blobs use (see Layer)
 
 -- What the blobs depend on is boiled down to one number per tick (a sum, so the order of the icons does not
 -- matter): no strings to build and sort for every icon, every tick.
@@ -621,13 +627,16 @@ function QQ:MinimapTick()
                     end
                     if onMap then
                         -- merged: one blob, the icons near the player show on top of it
-                        local step = heatStep(d, plevel)
+                        -- a party member's objective: its own blob in the party colour (no heat steps), as on the map
+                        local party = ns.isParty(d)
+                        local step = not party and heatStep(d, plevel) or nil
                         local gk
                         if ns.DB.groupMode == "quest" then gk = objKey(d) .. (near and "N" or "F")
-                        elseif ns.DB.groupMode == "color" then gk = colorGroupKey(step)
+                        elseif ns.DB.groupMode == "color" and not party then gk = colorGroupKey(step)
                         else gk = "ALL" end
+                        if party then gk = "P" .. gk end
                         local g = groups[gk]
-                        if not g then g = { key = gk, near = near and ns.DB.groupMode == "quest", pts = {}, items = {} }; groups[gk] = g end
+                        if not g then g = { key = gk, near = near and ns.DB.groupMode == "quest", party = party, pts = {}, items = {} }; groups[gk] = g end
                         g.pts[#g.pts + 1] = { mx, my, classOf(d.Icon), step }
                         -- gk holds the near / far split where it matters ("one blob per objective"); the step is the
                         -- spot's colour (it changes with the player's level and with "Color loot by drop rate")
@@ -687,7 +696,7 @@ function QQ:MinimapTick()
         local phy = not rot and (halfH + refy / radius * halfH) % csz or nil
         for gk, g in pairs(groups) do
             local G = buildGeometry(g.pts, R, phx, phy)
-            for n, c in ipairs(G.comps) do list[#list + 1] = { c = c, key = "M" .. gk .. n, items = {}, near = g.near } end
+            for n, c in ipairs(G.comps) do list[#list + 1] = { c = c, key = "M" .. gk .. n, items = {}, near = g.near, party = g.party } end
         end
         local cont = S.continent
         S.continent = false   -- the zone-map rules, whatever the world map shows

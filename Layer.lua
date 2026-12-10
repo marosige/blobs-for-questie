@@ -30,8 +30,8 @@ local function colorOf(kinds)
     return ns.DB.colors[key] or DEFAULTS.colors[key]
 end
 
--- loot colour of a drop-rate band (101 poor, 102 mid, 103 good): three colours you choose
-local LOOT_BAND_KEYS = { [101] = "lootLow", [102] = "lootMid", [103] = "loot" }
+-- loot colour of a drop-rate band (101 poor, 102 low, 103 mid, 104 good): four colours you choose
+local LOOT_BAND_KEYS = { [101] = "lootLow", [102] = "lootMidLow", [103] = "lootMid", [104] = "loot" }
 local function lootBandColor(band)
     local key = LOOT_BAND_KEYS[band] or "loot"
     return ns.DB.colors[key] or DEFAULTS.colors[key]
@@ -367,7 +367,7 @@ local function drawBlobs(f, list, W, H)
 end
 
 -- what the colours of the drawn blobs depend on, besides their shapes
-local COLOR_KEYS = { "kill", "loot", "lootMid", "lootLow", "other" }
+local COLOR_KEYS = { "kill", "loot", "lootMid", "lootMidLow", "lootLow", "other" }
 local function colorSig()
     local a, cs = ns.DB.colorAll, ns.DB.colors
     local s = format("%s|%.3f|%d|%.3f,%.3f,%.3f", ns.DB.colorMode, ns.DB.blobAlpha, greenRange(), a[1], a[2], a[3])

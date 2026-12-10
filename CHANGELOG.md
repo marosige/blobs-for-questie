@@ -3,6 +3,8 @@
 ## 1.2.3
 
 ### Changed
+- Loot colored by drop rate has four bands, with a new orange between yellow and red: green 80% and up, yellow 55-80%, orange 40-55%, red under 40% (before: yellow 30-80%, red under 30%). The orange can be changed like the other colors.
+- Questie's white glow behind the icons of a quest pointed at in the quest log or the tracker (new in Questie's December update) no longer shows on a blob: blob and glow together were far too strong. Questie's slightly larger icon for that quest stays.
 - Minimap: a capital city and the zone around it count as one in both directions. Standing in Stormwind, the Elwynn Forest objectives outside the gate form blobs too (before, only the other way round).
 
 ### Fixed
@@ -17,6 +19,9 @@
 - Opening the map: quest givers, turn-ins and town icons no longer hide for a moment because a quest's details were open the last time.
 - Town icons with a patrol route (a wandering vendor, say), hidden for a neighbor zone or a quest in focus, stay hidden when Questie shows its icons again (an area explored, its icons switched on); before, they came back until you moved.
 - In a game client that cannot bend textures, the cells along a blob's edge took the blob's base color instead of its kind, level or drop-rate colors.
+- Settings window: the blob preview could show at full strength instead of the "Blob strength" setting.
+- Questie's "Show on map" (tracker, Journey): the quest's icons standing in a blob show while Questie pulses them. Before, every other icon vanished and the pulsed ones stayed hidden, so nothing could be seen.
+- Minimap: icons Questie hides itself (a hidden quest, "only show the focused quest's objectives", its minimap icons switched off) no longer form minimap blobs.
 
 ## 1.2.2
 

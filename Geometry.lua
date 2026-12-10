@@ -117,13 +117,15 @@ local function dropRate(d)
 end
 
 -- What colours a spot of a blob: the level step of the quest ("level" mode) or its kind 1..3 ("kind" mode;
--- loot with a known drop rate is 101 poor, 102 mid, 103 good). nil = one colour for the whole blob.
+-- loot with a known drop rate is 101 poor, 102 low, 103 mid, 104 good). nil = one colour for the whole blob.
 local function heatStep(d, plevel)
     if ns.DB.colorMode == "kind" then
         local k = classOf(d.Icon)
         if k == 2 and ns.DB.lootByDrop then
             local rate = dropRate(d)
-            if rate then return 100 + (rate < 30 and 1 or (rate < 80 and 2 or 3)) end   -- poor / mid / good drop rate
+            if rate then   -- poor (under 40%) / low (40-55%) / mid (55-80%) / good (80% and up) drop rate
+                return 100 + (rate < 40 and 1 or rate < 55 and 2 or rate < 80 and 3 or 4)
+            end
         end
         return k
     end

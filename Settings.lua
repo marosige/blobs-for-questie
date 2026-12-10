@@ -231,7 +231,7 @@ local function buildGUI()
     local pedge = solid(box, "BORDER", 0.55, 0.45, 0.28, 0.6)
     pedge:SetPoint("BOTTOMLEFT"); pedge:SetPoint("BOTTOMRIGHT"); pedge:SetHeight(1)
     local blobs = {}
-    for i = 1, 5 do
+    for i = 1, 6 do
         local b = {}
         b.fill = box:CreateTexture(nil, "ARTWORK")
         b.fill:SetTexture(ICONS .. "blob.png")
@@ -259,10 +259,10 @@ local function buildGUI()
         local layout = (gm == "quest") and "quest" or ((gm == "all" or mode == "single") and "all" or "color")
         local merged = layout ~= "quest"
         local n = mode == "level" and 5 or 3
-        local drop = mode == "kind"   -- the strip always shows a good, a mid and a poor loot spot (same color when shading is off)
+        local drop = mode == "kind"   -- the strip always shows a loot spot of every drop-rate band (same color when shading is off)
         local kinds, caps = { 1, 2, 3 }, nil
         if mode == "level" then caps = LEVEL_CAPS end
-        if drop then n, kinds, caps = 5, { 1, 2, 2, 2, 3 }, { "kill", "loot 90%", "loot 55%", "loot 15%", "other" } end
+        if drop then n, kinds, caps = 6, { 1, 2, 2, 2, 2, 3 }, { "kill", "loot 90%", "loot 65%", "loot 45%", "loot 20%", "other" } end
         local a, la = min(ns.DB.blobAlpha, 0.7), min(1, ns.DB.blobAlpha * 3)
         local gr = greenRange()
         local steps = { -(gr + 1), -3, 0, 3, 5 }
@@ -270,7 +270,7 @@ local function buildGUI()
         local cols = {}
         for i = 1, n do
             if drop then
-                if ns.DB.lootByDrop and (i >= 2 and i <= 4) then cols[i] = lootBandColor(({ [2] = 103, [3] = 102, [4] = 101 })[i])
+                if ns.DB.lootByDrop and (i >= 2 and i <= 5) then cols[i] = lootBandColor(({ [2] = 104, [3] = 103, [4] = 102, [5] = 101 })[i])
                 else cols[i] = ns.DB.colors[KIND_KEYS[kinds[i]]] end
             elseif mode == "kind" then cols[i] = ns.DB.colors[KIND_KEYS[i]]
             elseif mode == "level" then cols[i] = heatColor(steps[i])
@@ -305,7 +305,7 @@ local function buildGUI()
                     tgt = b.sfill
                 else
                     b.fill:ClearAllPoints()
-                    if mode == "level" or drop then b.fill:SetSize(80, 46) else b.fill:SetSize(92, 54) end
+                    if drop then b.fill:SetSize(70, 42) elseif mode == "level" then b.fill:SetSize(80, 46) else b.fill:SetSize(92, 54) end
                     b.fill:SetPoint("CENTER", box, "LEFT", CW * (i - 0.5) / n, dy)
                     tgt = b.fill
                 end
@@ -322,9 +322,11 @@ local function buildGUI()
                     c1 = { (cl[1] + c[1]) / 2, (cl[2] + c[2]) / 2, (cl[3] + c[3]) / 2 }
                     c2 = { (cr[1] + c[1]) / 2, (cr[2] + c[2]) / 2, (cr[3] + c[3]) / 2 }
                 end
-                -- the alpha is in the colour (a piece once graded stays a gradient: see tint)
-                tint(f, c1, c2, a); tint(l, light(c1), light(c2), la)
-                f:SetAlpha(1); l:SetAlpha(1)
+                -- the colours opaque and the strength as the texture's own alpha: an alpha inside a vertex colour or a
+                -- gradient is not always honoured (the strip then showed at 100%); a piece once graded stays a
+                -- gradient (see tint)
+                tint(f, c1, c2, 1); tint(l, light(c1), light(c2), 1)
+                f:SetAlpha(a); l:SetAlpha(la)
             end
         end
     end
@@ -375,20 +377,21 @@ local function buildGUI()
     end
 
     local ldrop = check(p, -PH - 176, "lootByDrop", "Color loot by drop rate",
-        "Loot objectives show how likely the item is to drop: good (80% and up), mid (30-80%) or poor (under 30%). Choose the three colors on the right.", redraw)
+        "Loot objectives show how likely the item is to drop: good (80% and up), mid (55-80%), low (40-55%) or poor (under 40%). Choose the four colors on the right.", redraw)
     local dropHold = CreateFrame("Frame", nil, p)
     dropHold:SetPoint("TOPLEFT", X, 0); dropHold:SetSize(CW, 1)
-    for i, r in ipairs({ { "loot", "good", "80% and up" }, { "lootMid", "mid", "30-80%" }, { "lootLow", "poor", "under 30%" } }) do
-        local x0 = CW - 252 + (i - 1) * 84
+    local bands = { { "loot", "good", "80% and up" }, { "lootMid", "mid", "55-80%" }, { "lootMidLow", "low", "40-55%" }, { "lootLow", "poor", "under 40%" } }
+    for i, r in ipairs(bands) do
+        local x0 = CW - 70 * #bands + 6 + (i - 1) * 70
         local fs = dropHold:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         fs:SetPoint("TOPLEFT", x0, -PH - 180); fs:SetText(r[2])
-        makeSwatch(dropHold, x0 + 33, -PH - 177, r[1], "Loot, " .. r[2] .. " drop rate (" .. r[3] .. ")")
+        makeSwatch(dropHold, x0 + 30, -PH - 177, r[1], "Loot, " .. r[2] .. " drop rate (" .. r[3] .. ")")
     end
     widgets[#widgets + 1] = function()
         ldrop:SetShown(ns.DB.colorMode == "kind")
         local on = ns.DB.colorMode == "kind" and ns.DB.lootByDrop
         dropHold:SetShown(on)
-        for _, w in ipairs(lootEntry) do w:SetShown(ns.DB.colorMode == "kind" and not on) end   -- the three colors below replace it
+        for _, w in ipairs(lootEntry) do w:SetShown(ns.DB.colorMode == "kind" and not on) end   -- the four colors below replace it
     end
 
     makeHeader(p, X, -PH - 218, "Blob grouping")

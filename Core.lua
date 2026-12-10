@@ -48,9 +48,10 @@ local DEFAULTS = {
     colorMode = "level",   -- blob colour: "single" (one colour), "level" (heat map of the quest levels) or "kind" (kill / loot / other)
     lootByDrop = true,     -- "kind" colours: loot changes to its low-rate color where the drop rate is low
     colorAll = { 0.10, 0.28, 0.70 },   -- the "single" colour (dark blue, like the game's own quest blobs)
-    -- the "kind" colours. Loot by drop rate like a traffic light: loot = good (80% and up, green), lootMid (yellow),
-    -- lootLow = poor (under 30%, red); kill blue and other white, never read as a rate
-    colors = { kill = { 0.15, 0.55, 0.95 }, loot = { 0.20, 0.75, 0.25 }, lootMid = { 0.98, 0.84, 0.12 }, lootLow = { 0.86, 0.14, 0.14 }, other = { 0.95, 0.95, 0.95 } },
+    -- the "kind" colours. Loot by drop rate like a traffic light: loot = good (80% and up, green), lootMid (55-80%,
+    -- yellow), lootMidLow (40-55%, orange), lootLow = poor (under 40%, red); kill blue and other white, never read as a rate
+    colors = { kill = { 0.15, 0.55, 0.95 }, loot = { 0.20, 0.75, 0.25 }, lootMid = { 0.98, 0.84, 0.12 }, lootMidLow = { 0.97, 0.50, 0.08 },
+        lootLow = { 0.86, 0.14, 0.14 }, other = { 0.95, 0.95, 0.95 } },
     hideDungeonQuests = true,    -- hide quest icons drawn at dungeon entrances for things inside the dungeon
     hideOtherZones = true, -- zone map: hide the Questie icons of neighbouring zones
 }
@@ -426,9 +427,22 @@ function ns.insideView(f)
 end
 
 -- what the hooks use between two scans
+-- Questie's "Show on map" (tracker, Journey) pulses a quest's icons for a moment and hides all the others meanwhile.
+-- The pulsed icons stand in a blob as often as not, hidden by us: they show until the pulse is over.
+local FLASH_SECONDS = 2   -- Questie pulses twice, about 1.6 s in all
+local flashUntil = setmetatable({}, { __mode = "k" })
+local function flashing(f)
+    local t = flashUntil[f]
+    if not t then return false end
+    if (GetTime and GetTime() or 0) < t then return true end
+    flashUntil[f] = nil
+    return false
+end
+
 local function wantHide(f)
     local d = f.data
     if not d then return false end
+    if flashing(f) then return false end
     if not f.miniMapIcon and focusHide(f) then return true end
     if ns.DB.hideOtherZones and not S.continent and S.viewMap and not ns.insideView(f) then return true end
     if dungeonHide(f) then return true end
@@ -468,6 +482,7 @@ end
 -- Icons are hidden with alpha 0 and no mouse: instant, and Questie's own state is not touched.
 -- Icons that carry waypoint paths still use Questie's FakeHide so their path lines go away too.
 local function applyHide(f, hide, fresh)
+    if hide and flashing(f) then return end
     if questieHides(f, fresh) then return end
     local paths = f.data and f.data.waypointPaths
     local viaQuestie = paths and paths[1]
@@ -489,6 +504,25 @@ local function applyHide(f, hide, fresh)
             f._qqAlpha = nil
         end
         f._qqHid = nil
+    end
+end
+
+-- After Questie's MapIconFlash.Flash: of the icons it pulses (shown ones), those hidden by us show until the pulse is
+-- over; a scan afterwards hides them again. (Icons we hid with FakeHide, the ones with a patrol route, are hidden to
+-- Questie as well, so it leaves them out.)
+local function flashShow(frames)
+    if type(frames) ~= "table" or not (ns.DB and ns.DB.enabled) then return end
+    local t = (GetTime and GetTime() or 0) + FLASH_SECONDS
+    local any = false
+    for _, f in pairs(frames) do
+        if type(f) == "table" and f.data and not f.miniMapIcon and not f.hidden and f._qqAlpha ~= nil then
+            flashUntil[f] = t
+            applyHide(f, false)
+            any = true
+        end
+    end
+    if any and C_Timer and C_Timer.After then
+        C_Timer.After(FLASH_SECONDS + 0.1, function() if ns.safeScan then ns.safeScan() end end)
     end
 end
 
@@ -546,8 +580,9 @@ local function openDetails(questId, map)
 end
 
 -- Questie draws a coloured glow behind objective icons. On a blob it is one background too many: the blob is enough.
--- Questie shows the glow again on every redraw, so its Show is hooked. The white glow of a quest pointed at in the
--- quest log or the tracker stays.
+-- Questie shows the glow again on every redraw, so its Show is hooked. That goes for the white glow of a quest pointed
+-- at in the quest log or the tracker as well (Questie's SetHoverHighlight): blob and glow together were far too
+-- strong. Questie's larger icon for that quest stays, so its icons still stand out.
 local noGlow = {}   -- icons whose glow we took away
 local function setGlow(f, off)
     local g = f.glowTexture
@@ -556,11 +591,11 @@ local function setGlow(f, off)
         if not f._qqGlowHook then
             f._qqGlowHook = true
             hooksecurefunc(g, "Show", function(self)
-                if noGlow[f] and not f.questLogHovered then self:Hide() end
+                if noGlow[f] then self:Hide() end
             end)
         end
         noGlow[f] = true
-        if not f.questLogHovered then g:Hide() end
+        g:Hide()
     elseif noGlow[f] then
         noGlow[f] = nil
         if f.data and f.BaseOnShow then f:BaseOnShow() end   -- Questie decides again whether it glows
@@ -581,6 +616,7 @@ local function forgetFrame(f)
     if f._qqAlpha ~= nil then f:SetAlpha(f._qqAlpha); f:EnableMouse(true) end
     f._qqAlpha, f._qqHid, f._qqHide, f._qqQH, f._qqCur, f._qqwx, f._qqtv = nil, nil, nil, nil, nil, nil, nil
     f._qqQueued = nil   -- a hide still waiting in the queue (see Layer) was for the old icon
+    flashUntil[f] = nil
     f._qqShowHook = nil   -- Unload cleared the OnShow script, and our hook with it
     for _, fn in ipairs(forgetHooks) do fn(f) end
     QQ.unloads = (QQ.unloads or 0) + 1   -- the map ticker rescans once Questie has redrawn icons
@@ -797,6 +833,7 @@ ns.wantHide = wantHide
 ns.questieHides = questieHides
 ns.isHidden = isHidden
 ns.applyHide = applyHide
+ns.flashShow = flashShow
 ns.hookFrame = hookFrame
 ns.setGlow = setGlow
 ns.restoreMiniGlow = restoreMiniGlow

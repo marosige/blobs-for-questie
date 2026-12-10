@@ -31,6 +31,18 @@ local function setup()
         return false, (ns.HBD and "" or "HereBeDragons ") .. (ns.QuestieMap and "" or "QuestieMap ") .. (Questie and "" or "Questie ")
     end
 
+    -- Questie's "Show on map" pulse (newer Questie only): the pulsed icons show even where a blob stands for them
+    if QuestieLoader then
+        local okf, flash = pcall(QuestieLoader.ImportModule, QuestieLoader, "MapIconFlash")
+        if okf and type(flash) == "table" and type(flash.Flash) == "function" and not ns.flashHooked then
+            ns.flashHooked = true
+            hooksecurefunc(flash, "Flash", function(frames)
+                local ok, err = pcall(ns.flashShow, frames)
+                if not ok then reportError("Questie's icon pulse: " .. tostring(err)) end
+            end)
+        end
+    end
+
     if WorldMapFrame then
         WorldMapFrame:HookScript("OnShow", function()
             C_Timer.After(0.05, function()

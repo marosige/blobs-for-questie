@@ -393,7 +393,7 @@ local MINIMAP_SIZE = {   -- diameter in yards per zoom level (as HereBeDragons-P
 local mini
 local miniList, miniListT = {}, -99
 local miniHidden = {}   -- minimap icons hidden by us
-local COLOR_KEYS = { "kill", "loot", "lootMid", "lootLow", "other" }   -- the colours the drawn blobs use (see Layer)
+local COLOR_KEYS = { "kill", "loot", "lootMid", "lootMidLow", "lootLow", "other" }   -- the colours the drawn blobs use (see Layer)
 
 -- What the blobs depend on is boiled down to one number per tick (a sum, so the order of the icons does not
 -- matter): no strings to build and sort for every icon, every tick.
@@ -603,8 +603,10 @@ function QQ:MinimapTick()
                 mx, my = halfW + dx / radius * halfW, halfH + dy / radius * halfH   -- pixels from the minimap's top left
                 onMap = dx * dx + dy * dy <= reach * reach
             end
-            -- the icons always stay as Questie draws them; the settings decide which spots form blobs
-            if OBJECTIVE_TYPES[d.Type] then
+            -- the icons always stay as Questie draws them; the settings decide which spots form blobs. An icon Questie
+            -- hides itself (a hidden quest, "only the focused quest's objectives", its minimap icons switched off)
+            -- forms none, as on the map.
+            if OBJECTIVE_TYPES[d.Type] and not f.hidden then
                 ns.setGlow(f, true)
                 -- neighbouring zones follow the zone map's switch; a city and its zone count as one, whichever of
                 -- the two you stand in (the minimap shows what is around you, a city's gate and what lies outside)

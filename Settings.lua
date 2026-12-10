@@ -13,8 +13,8 @@ local KIND_KEYS = ns.KIND_KEYS
 local PAD = ns.PAD
 local attachTip = ns.attachTip
 local greenRange = ns.greenRange
-local hGradient = ns.hGradient
 local heatColor = ns.heatColor
+local tint = ns.tint
 local initDB = ns.initDB
 local kindIcon = ns.kindIcon
 local lootBandColor = ns.lootBandColor
@@ -315,21 +315,16 @@ local function buildGUI()
                 local c = cols[i]
                 local f, l = merged and b.sfill or b.fill, merged and b.sline or b.line
                 local function light(x) return { (x[1] + 1) / 2, (x[2] + 1) / 2, (x[3] + 1) / 2 } end
-                local graded = false
+                local c1, c2 = c, c
                 if layout == "all" then
                     -- the parts flow into each other: each slice runs from the middle of its left neighbour's colour to the right one's
                     local cl, cr = cols[i - 1] or c, cols[i + 1] or c
-                    local c1 = { (cl[1] + c[1]) / 2, (cl[2] + c[2]) / 2, (cl[3] + c[3]) / 2 }
-                    local c2 = { (cr[1] + c[1]) / 2, (cr[2] + c[2]) / 2, (cr[3] + c[3]) / 2 }
-                    f:SetVertexColor(1, 1, 1); l:SetVertexColor(1, 1, 1)
-                    graded = hGradient(f, c1, c2, a) and hGradient(l, light(c1), light(c2), la)
+                    c1 = { (cl[1] + c[1]) / 2, (cl[2] + c[2]) / 2, (cl[3] + c[3]) / 2 }
+                    c2 = { (cr[1] + c[1]) / 2, (cr[2] + c[2]) / 2, (cr[3] + c[3]) / 2 }
                 end
-                if not graded then
-                    f:SetVertexColor(c[1], c[2], c[3])
-                    local lc = light(c)
-                    l:SetVertexColor(lc[1], lc[2], lc[3])
-                end
-                if graded then f:SetAlpha(1); l:SetAlpha(1) else f:SetAlpha(a); l:SetAlpha(la) end   -- a gradient carries its own alpha
+                -- the alpha is in the colour (a piece once graded stays a gradient: see tint)
+                tint(f, c1, c2, a); tint(l, light(c1), light(c2), la)
+                f:SetAlpha(1); l:SetAlpha(1)
             end
         end
     end
@@ -752,18 +747,24 @@ local function buildGUI()
         attachTip(b, text, tip)
         return b
     end
-    local armed = false
+    local armed, arms = false, 0
     local def
     def = button("Defaults", 78, -PAD + 4, "Sets every setting back to its default. Click twice to confirm.", function()
         if not armed then
             armed = true
+            arms = arms + 1
+            local mine = arms   -- an older click's timer must not take this one back
             def:SetText("Sure?")
             if C_Timer and C_Timer.After then
-                C_Timer.After(3, function() armed = false; def:SetText("Defaults") end)
+                C_Timer.After(3, function()
+                    if arms ~= mine then return end
+                    armed = false; def:SetText("Defaults")
+                end)
             end
             return
         end
         armed = false
+        arms = arms + 1
         def:SetText("Defaults")
         QQ:ResetDefaults()
         QQ:ApplyPanel()

@@ -8,7 +8,7 @@ local ICONS = ns.ICONS
 local kindIcon = ns.kindIcon
 local questColor = ns.questColor
 local questieIcon = ns.questieIcon
-local hGradient = ns.hGradient
+local tint = ns.tint
 local safeScan = ns.safeScan
 
 ---------------------------------------------------------------------------
@@ -49,8 +49,7 @@ local function colorPicture(b)
         elseif m == "kind" then cols = { ns.DB.colors.kill, ns.DB.colors.loot, ns.DB.colors.other }
         else cols = { ns.DB.colorAll, ns.DB.colorAll, ns.DB.colorAll } end
         for k, t in ipairs(halves) do
-            local c1, c2 = cols[k], cols[k + 1]
-            if not (m ~= "single" and hGradient(t, c1, c2, 0.95)) then t:SetVertexColor(c1[1], c1[2], c1[3], 0.95) end
+            tint(t, cols[k], m ~= "single" and cols[k + 1] or nil, 0.95)
         end
         local loot = questieIcon(kindIcon(2))
         if m == "level" then
@@ -87,7 +86,7 @@ local function groupPicture(b)
         one:SetShown(mode == "all" or (mode == "color" and not byColor))
         for _, t in ipairs(two) do t:SetShown(mode == "quest" or byColor) end   -- by color: two separate blobs, two colors
         local flow = mode == "all" and ns.DB.colorMode ~= "single"
-        if not (flow and hGradient(one, c, c2, 0.95)) then one:SetVertexColor(c[1], c[2], c[3], 0.95) end
+        tint(one, c, flow and c2 or nil, 0.95)
         two[1]:SetVertexColor(c[1], c[2], c[3], 0.95)
         local d = byColor and c2 or c
         two[2]:SetVertexColor(d[1], d[2], d[3], 0.95)

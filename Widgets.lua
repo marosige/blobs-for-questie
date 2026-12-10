@@ -37,6 +37,22 @@ local function hGradient(t, c1, c2, a)
     return false
 end
 
+-- A picture in one colour (c2 nil or the same) or in a gradient from c1 to c2, the alpha in the colour. A texture that
+-- once had a gradient keeps it on some clients (a vertex colour does not clear it, see paintPlain in Layer), so from
+-- then on it stays a gradient, of one colour where it should be plain. True when a gradient carries the colour.
+local function tint(t, c1, c2, a)
+    local grad = c2 ~= nil and (c1[1] ~= c2[1] or c1[2] ~= c2[2] or c1[3] ~= c2[3])
+    if grad or t._grad then
+        t:SetVertexColor(1, 1, 1, 1)   -- an earlier plain colour must not tint the gradient
+        if hGradient(t, c1, c2 or c1, a) then
+            t._grad = true
+            return true
+        end
+    end
+    t:SetVertexColor(c1[1], c1[2], c1[3], a)
+    return false
+end
+
 local function questieIcon(iconType)
     return iconType and Questie and Questie.usedIcons and Questie.usedIcons[iconType]
 end
@@ -312,6 +328,7 @@ ns.ICONS = ICONS
 ns.GOLD = GOLD
 ns.solid = solid
 ns.hGradient = hGradient
+ns.tint = tint
 ns.questieIcon = questieIcon
 ns.attachTip = attachTip
 ns.setActive = setActive

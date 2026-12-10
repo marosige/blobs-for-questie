@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.3
+
+### Fixed
+- Quests started by a dropped item or an object: with the difficulty outline on, Questie's full-size ! covered the marker and the loot bag was gone (Questie draws these quests differently since its November update). The marker now shows the outlined ! with a small loot bag or cogwheel in its corner, as in the settings window.
+- Minimap blobs take new colors at once: the mid and poor drop-rate colors, "Color loot by drop rate", and the level colors after a level up.
+- "Show quest objectives: Everywhere": icons Questie draws anew no longer hide for a moment.
+- Blob shapes no longer drawn are freed after a few minutes instead of staying in memory until logout (with "None" grouping, one per objective).
+- "Defaults" in the settings window: an earlier click's timer no longer takes back a later "Sure?".
+- The color and grouping pictures (map buttons, quest log tab, settings window) no longer keep an old color gradient after switching to one color.
+
 ## 1.2.2
 
 ### Fixed

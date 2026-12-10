@@ -12,6 +12,7 @@ local format = string.format
 local ICONS = "Interface\\AddOns\\BlobsForQuestie\\Icons\\"
 local MARK_SCALE = 1.3            -- the pictures are 1.3x the icon: room for the outline around it
 local BADGE_SCALE = 0.62          -- the badge, of the icon's size
+local STARTER_SCALE = 0.55        -- the loot bag / cogwheel of a quest started by an item or an object, of the icon's size
 local LAST_CLASSIC_QUEST = 9665   -- every quest of the original Classic has a lower ID; WoW Classic Forever's new ones higher
 local PICTURES = {   -- our own pictures (not Questie's): the sign, and the white outline that takes the colour
     bang = { ICONS .. "bang.png", ICONS .. "bangline.png" },
@@ -35,6 +36,36 @@ local function glyphOf(d)
     return nil
 end
 
+-- What starts a quest that no NPC hands out: Questie's loot bag (an item) or cogwheel (an object). Questie draws it as
+-- the icon itself, with the quest's ! as a small badge (older Questie: the ! with a small sign over it). Under our
+-- marker it is a small sign in the lower right corner, as in the settings window.
+local function starterPicture(d)
+    local st = d.StarterType
+    local icons = st and Questie and Questie.icons
+    if type(icons) ~= "table" then return nil end
+    return st == "Object" and icons["object"] or icons["loot"]
+end
+
+-- Questie's overlay of such a quest (its ! badge, or the sign of older versions) is hidden while our marker shows:
+-- copied over ours it would be a full-size ! (Questie shrinks it into its corner through its texture coordinates).
+-- Questie shows it again when it changes the quest's picture, so its Show is hooked.
+local function questieOverlay(f, hide)
+    local ov = f.overlayTexture
+    if type(ov) ~= "table" or not ov.Hide then return end
+    if hide then
+        f._qqNoOver = true
+        if not f._qqOverHook and ov.Show then
+            f._qqOverHook = true
+            hooksecurefunc(ov, "Show", function(self) if f._qqNoOver then self:Hide() end end)
+        end
+        if ov:IsShown() then ov:Hide() end
+    elseif f._qqNoOver then
+        f._qqNoOver = nil
+        local d = f.data
+        if type(d) == "table" and d.StarterType then ov:Show() end   -- Questie shows it for these quests only
+    end
+end
+
 local function layout(f)
     local m = f._qqMark
     local w, h = f:GetSize()
@@ -44,6 +75,7 @@ local function layout(f)
     m:SetSize(w * MARK_SCALE, h * MARK_SCALE)
     m:SetFrameLevel((f:GetFrameLevel() or 1) + 2)
     m.badge:SetSize(w * BADGE_SCALE, h * BADGE_SCALE)
+    m.over:SetSize(w * STARTER_SCALE, h * STARTER_SCALE)
     -- the outline reaches past Questie's icon: pointing at it shows Questie's tooltip too
     if f._qqGlyph and f.SetHitRectInsets then
         local px, py = w * (MARK_SCALE - 1) / 2, h * (MARK_SCALE - 1) / 2
@@ -63,7 +95,8 @@ local function ensureMark(f)
     m.line:SetAllPoints()
     m.glyph = m:CreateTexture(nil, "OVERLAY", nil, 1)
     m.glyph:SetAllPoints()
-    m.over = m:CreateTexture(nil, "OVERLAY", nil, 2)    -- Questie's "started by a drop / an object" sign, kept on top
+    m.over = m:CreateTexture(nil, "OVERLAY", nil, 2)    -- the "started by a drop / an object" sign (see starterPicture)
+    m.over:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", 0, 0)
     m.badge = m:CreateTexture(nil, "OVERLAY", nil, 3)
     m.badge:SetTexture(ICONS .. "forever.png")
     m.badge:SetPoint("TOPRIGHT", m, "TOPRIGHT", 0, 0)
@@ -93,6 +126,7 @@ local function unmark(f)
         f._qqGlyph = nil
         if f.texture and f.texture.Show then f.texture:Show() end
     end
+    questieOverlay(f, false)
 end
 
 -- f: a Questie icon (on a map or the minimap); plevel: the player's level.
@@ -127,14 +161,14 @@ local function markIcon(f, plevel)
         -- Questie reads to tell a faded icon, and a faded icon shows no tooltip.
         if f.texture and f.texture.Hide then f.texture:Hide() end
         f._qqGlyph = true
-        local ov = f.overlayTexture
-        if type(ov) == "table" and ov.IsShown and ov:IsShown() and ov.GetTexture and ov:GetTexture() then
-            m.over:SetTexture(ov:GetTexture())
-            m.over:ClearAllPoints()
-            m.over:SetAllPoints(ov)
+        local sp = starterPicture(d)
+        if sp then
+            m.over:SetTexture(sp)
             m.over:Show()
+            questieOverlay(f, true)
         else
             m.over:Hide()
+            questieOverlay(f, false)
         end
     else
         m.line:Hide(); m.glyph:Hide(); m.over:Hide()
@@ -142,6 +176,7 @@ local function markIcon(f, plevel)
             f._qqGlyph = nil
             if f.texture and f.texture.Show then f.texture:Show() end
         end
+        questieOverlay(f, false)
         if f._qqHit then f._qqHit = nil; f:SetHitRectInsets(0, 0, 0, 0) end
     end
     layout(f)

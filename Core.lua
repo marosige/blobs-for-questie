@@ -436,6 +436,7 @@ local function wantHide(f)
     if OBJECTIVE_TYPES[d.Type] then
         if f._qqHide ~= nil then return f._qqHide end
         if S.continent then return true end
+        if ns.DB.revealAll then return false end   -- "Show quest objectives: Everywhere", as the scan decides
         local dist = distYards(f)
         return dist == nil or dist > playerYards()
     end

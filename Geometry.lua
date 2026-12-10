@@ -341,8 +341,12 @@ local function buildFill(comps, compOf, inside, edgeList, pts, R, x0, y0, cs, ni
     local NEIGHBOURS = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 }, { -1, 0 }, { 0, -1 } }
     local pieces = edgePieces(edgeList, nj, function(i, j)
         for _, d in ipairs(NEIGHBOURS) do
-            local m = mixAt(i + d[1], (j + d[2]) * FILL_SUB)
-            if m then return m end
+            -- only corners inside the grid: one row above the top would read the bottom of the column to the left
+            local ii, jj = i + d[1], j + d[2]
+            if ii >= 0 and ii < ni and jj >= 0 and jj < nj then
+                local m = mixAt(ii, jj * FILL_SUB)
+                if m then return m end
+            end
         end
         return nil
     end)
@@ -683,7 +687,20 @@ end
 -- The signature does not depend on the order of the points: Questie lists its icons in another order after it
 -- redraws them (the same spots), and that must not build the blobs again (the costly part of a scan).
 local geomCache, geomSerial = {}, 0
+-- Blobs no longer drawn (an objective done, a map left long ago) leave the cache: with a blob per objective
+-- it would otherwise keep a shape for every objective seen since login.
+local CACHE_KEEP, sweptT = 300, 0   -- seconds an unused shape is kept
+local function sweepGeometry(now)
+    if now - sweptT < 60 then return end
+    sweptT = now
+    for k, e in pairs(geomCache) do
+        if now - e.t > CACHE_KEEP then geomCache[k] = nil end
+    end
+end
+
 local function cachedGeometry(key, pts, R, W, H)
+    local now = GetTime and GetTime() or 0
+    sweepGeometry(now)
     local s1, s2 = 0, 0
     for _, p in ipairs(pts) do
         local v = (floor(p[1]) * 7919 + floor(p[2]) * 104729 + ((p[4] or 99) + 1000) * 13 + (p[3] or 0) * 3) % 1000003
@@ -692,14 +709,14 @@ local function cachedGeometry(key, pts, R, W, H)
     end
     local sig = format("%d|%d|%d|%d|%d|%d", floor(W), floor(H), floor(R), #pts, s1, s2)
     local e = geomCache[key]
-    if e and e.sig == sig then return e.G end
+    if e and e.sig == sig then e.t = now; return e.G end
     local t0 = debugprofilestop and debugprofilestop()
     local G = buildGeometry(pts, R)
     QQ.geomBuilds = (QQ.geomBuilds or 0) + 1   -- for /blob debug
     QQ.geomMs = t0 and (debugprofilestop() - t0) or nil
     geomSerial = geomSerial + 1
     for _, c in ipairs(G.comps) do c.gid = geomSerial end
-    geomCache[key] = { sig = sig, G = G }
+    geomCache[key] = { sig = sig, G = G, t = now }
     return G
 end
 

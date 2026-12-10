@@ -19,6 +19,7 @@ local routeYards = ns.routeYards
 local drawBlobs = ns.drawBlobs
 local dungeonHide = ns.dungeonHide
 local eachFrame = ns.eachFrame
+local greenRange = ns.greenRange
 local heatStep = ns.heatStep
 local hideLayer = ns.hideLayer
 local hookFrame = ns.hookFrame
@@ -391,6 +392,7 @@ local MINIMAP_SIZE = {   -- diameter in yards per zoom level (as HereBeDragons-P
 local mini
 local miniList, miniListT = {}, -99
 local miniHidden = {}   -- minimap icons hidden by us
+local COLOR_KEYS = { "kill", "loot", "lootMid", "lootLow", "other" }   -- the colours the drawn blobs use (see Layer)
 
 -- What the blobs depend on is boiled down to one number per tick (a sum, so the order of the icons does not
 -- matter): no strings to build and sort for every icon, every tick.
@@ -621,7 +623,9 @@ function QQ:MinimapTick()
                         local g = groups[gk]
                         if not g then g = { key = gk, near = near and ns.DB.groupMode == "quest", pts = {}, items = {} }; groups[gk] = g end
                         g.pts[#g.pts + 1] = { mx, my, classOf(d.Icon), step }
-                        local gh = groupHash(gk)   -- gk holds the near / far split where it matters ("one blob per objective")
+                        -- gk holds the near / far split where it matters ("one blob per objective"); the step is the
+                        -- spot's colour (it changes with the player's level and with "Color loot by drop rate")
+                        local gh = (groupHash(gk) + ((step or 500) + 1000) * 7919) % 2147483647
                         sigSum, sigN = (sigSum + spotHash(mx, my, gh)) % 2147483647, sigN + 1
                         -- the whole patrol route belongs to the blob
                         local paths = d.waypointPaths
@@ -665,7 +669,8 @@ function QQ:MinimapTick()
     local cl = ns.DB.colorAll
     local key = sigSum .. ":" .. sigN .. "|" .. ns.DB.colorMode .. "|" .. ns.DB.groupMode .. "|" .. ns.DB.blobAlpha .. "|" .. floor(radius)
         .. "|" .. (ns.DB.hideOtherZones and "z" or "Z") .. (pzone or 0) .. "|" .. format("%.3f%.3f%.3f", cl[1], cl[2], cl[3]) .. "|" .. format("%.2f,%.2f", refx, refy)
-    for _, k in ipairs({ "kill", "loot", "other" }) do local c = ns.DB.colors[k]; key = key .. format("%.3f%.3f%.3f", c[1], c[2], c[3]) end
+        .. "|" .. greenRange()
+    for _, k in ipairs(COLOR_KEYS) do local c = ns.DB.colors[k]; key = key .. format("%.3f%.3f%.3f", c[1], c[2], c[3]) end
     if key ~= m._sig then
         m._sig = key
         local R = miniBlobRadius(radius, halfW * 2, miniList[1] and miniList[1].UiMapID)

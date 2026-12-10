@@ -50,9 +50,9 @@ local DEFAULTS = {
     colorAll = { 0.10, 0.28, 0.70 },   -- the "single" colour (dark blue, like the game's own quest blobs)
     -- the "kind" colours. Loot by drop rate like a traffic light: loot = good (80% and up, green), lootMid (55-80%,
     -- yellow), lootMidLow (40-55%, orange), lootLow = poor (under 40%, red); kill blue and other white, never read as a rate
-    -- party = the objectives of party members' quests (violet like party chat, in every colour mode, fainter)
+    -- party = quests only a party member has (the party chat colour, in every colour mode, fainter)
     colors = { kill = { 0.15, 0.55, 0.95 }, loot = { 0.20, 0.75, 0.25 }, lootMid = { 0.98, 0.84, 0.12 }, lootMidLow = { 0.97, 0.50, 0.08 },
-        lootLow = { 0.86, 0.14, 0.14 }, other = { 0.95, 0.95, 0.95 }, party = { 0.70, 0.45, 1.00 } },
+        lootLow = { 0.86, 0.14, 0.14 }, other = { 0.95, 0.95, 0.95 }, party = { 0.667, 0.667, 1.00 } },
     hideDungeonQuests = true,    -- hide quest icons drawn at dungeon entrances for things inside the dungeon
     hideOtherZones = true, -- zone map: hide the Questie icons of neighbouring zones
 }
@@ -112,6 +112,7 @@ local function initDB()
         lootMid = { { 0.98, 0.52, 0.10 } },                                                                  -- orange until 1.0.1
         lootLow = { { 0.60, 0.15, 0.85 } },
         other = { { 0.25, 0.80, 0.65 }, { 0.22, 0.68, 0.32 }, { 0.15, 0.55, 0.95 } },                       -- green until 1.0.1, then blue
+        party = { { 0.70, 0.45, 1.00 } },                                                                    -- violet in a 1.2.3 test build
     }
     for k, list in pairs(OLD) do
         local c = ns.DB.colors[k]
@@ -151,9 +152,12 @@ local function objKey(d)
     return tostring(d.Id) .. ":" .. tostring(d.ObjectiveIndex)
 end
 
--- an objective of a party member's quest (Questie draws those too, at half strength)
+-- an objective of a quest only a party member has (Questie draws those too, at half strength). A quest you have too
+-- (Questie adds the objectives you finished and a party member still needs) keeps your own colours.
 local function isParty(d)
-    return type(d) == "table" and type(d.ObjectiveData) == "table" and d.ObjectiveData.IsPartyObjective and true or false
+    if not (type(d) == "table" and type(d.ObjectiveData) == "table" and d.ObjectiveData.IsPartyObjective) then return false end
+    if type(d.Id) == "number" and C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(d.Id) then return false end
+    return true
 end
 
 local function yardsPerFrac(map)

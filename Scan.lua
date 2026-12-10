@@ -179,7 +179,7 @@ local function scanZone()
             end
             local isAvail = t == "available"
             ns.setGlow(f, not isAvail)   -- on a blob: no Questie glow behind the icon
-            -- a party member's objective: a blob of its own, in the party colour (no heat steps)
+            -- a quest only a party member has: a blob of its own, in the party colour (no heat steps)
             local party = not isAvail and ns.isParty(d)
             all[#all + 1] = { f = f, d = d, gen = f._qqGen or 0, x = mx * W / 100, y = my * H / 100, mx = mx, my = my, kind = isAvail and 4 or classOf(d.Icon),
                 obj = isAvail and "AVAIL" or objKey(d), step = not party and heatStep(d, plevel) or nil, party = party,
@@ -286,7 +286,7 @@ local function scanContinent()
             applyHide(f, true)
             local r = zoneRect(f.UiMapID)
             if not r then return end
-            -- a party member's objectives: a blob of their own per zone, in the party colour
+            -- quests only a party member has: a blob of their own per zone, in the party colour
             local party = ns.isParty(d)
             local zk = party and ("P" .. f.UiMapID) or f.UiMapID
             local z = zones[zk]
@@ -627,7 +627,7 @@ function QQ:MinimapTick()
                     end
                     if onMap then
                         -- merged: one blob, the icons near the player show on top of it
-                        -- a party member's objective: its own blob in the party colour (no heat steps), as on the map
+                        -- a quest only a party member has: its own blob in the party colour (no heat steps), as on the map
                         local party = ns.isParty(d)
                         local step = not party and heatStep(d, plevel) or nil
                         local gk

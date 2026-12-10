@@ -3,7 +3,7 @@
 ## 1.2.3
 
 ### Changed
-- Party members' objectives (Questie draws those of party members who use Questie too) form blobs of their own, never merged with yours, in one party color in every color mode (violet like party chat, can be changed under Blob color) and half as strong as your own, on the map, the minimap and the continent maps. Before, they took the colors of your own blobs and merged into them.
+- Quests only a party member has (Questie draws the objectives of party members who use Questie too) form blobs of their own, never merged with yours, in one party color in every color mode (the party chat color, can be changed next to the blob colors) and half as strong as your own, on the map, the minimap and the continent maps. Before, they took the colors of your own blobs and merged into them. A quest you have too keeps your own colors, also where Questie adds the objectives a party member still needs.
 - Loot colored by drop rate has four bands, with a new orange between yellow and red: green 80% and up, yellow 55-80%, orange 40-55%, red under 40% (before: yellow 30-80%, red under 30%). The orange can be changed like the other colors.
 - Questie's white glow behind the icons of a quest pointed at in the quest log or the tracker (new in Questie's December update) no longer shows on a blob: blob and glow together were far too strong. Questie's slightly larger icon for that quest stays.
 - Minimap: a capital city and the zone around it count as one in both directions. Standing in Stormwind, the Elwynn Forest objectives outside the gate form blobs too (before, only the other way round).

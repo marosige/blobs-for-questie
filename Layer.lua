@@ -30,7 +30,7 @@ local function colorOf(kinds)
     return ns.DB.colors[key] or DEFAULTS.colors[key]
 end
 
--- party members' objectives: one colour in every colour mode, at this share of the blob strength
+-- quests only a party member has: one colour in every colour mode, at this share of the blob strength
 local PARTY_ALPHA = 0.5
 local function partyColor()
     return ns.DB.colors.party or DEFAULTS.colors.party

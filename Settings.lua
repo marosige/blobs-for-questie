@@ -370,11 +370,11 @@ local function buildGUI()
         if i == 2 then lootEntry[#lootEntry + 1] = fs; lootEntry[#lootEntry + 1] = sw end
     end
     local rowLevel = makeHint(p, X + 4, rowY - 3, "Quest title colors: grey (easy) to red (very hard).", CW - 130)
-    -- party members' objectives: one colour in every mode (on the right of the row)
+    -- quests only a party member has: one colour in every mode (on the right of the row)
     local pfs = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     pfs:SetPoint("TOPRIGHT", p, "TOPLEFT", X + CW - 40, rowY - 4)
     pfs:SetText("Party")
-    makeSwatch(p, X + CW - 34, rowY - 1, "party", "Party members' objectives (in every color mode, half as strong)")
+    makeSwatch(p, X + CW - 34, rowY - 1, "party", "Quests only a party member has (in every color mode, half as strong)")
     widgets[#widgets + 1] = function()
         rowSingle:SetShown(ns.DB.colorMode == "single")
         rowKind:SetShown(ns.DB.colorMode == "kind")

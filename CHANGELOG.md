@@ -2,6 +2,9 @@
 
 ## 1.2.3
 
+### Changed
+- Minimap: a capital city and the zone around it count as one in both directions. Standing in Stormwind, the Elwynn Forest objectives outside the gate form blobs too (before, only the other way round).
+
 ### Fixed
 - Quests started by a dropped item or an object: with the difficulty outline on, Questie's full-size ! covered the marker and the loot bag was gone (Questie draws these quests differently since its November update). The marker now shows the outlined ! with a small loot bag or cogwheel in its corner, as in the settings window.
 - Minimap blobs take new colors at once: the mid and poor drop-rate colors, "Color loot by drop rate", and the level colors after a level up.
@@ -12,6 +15,8 @@
 - Blobs follow Questie's own icon switches within a second (the tracker focus with "hide unfocused objectives", hiding or showing a quest, exploring an area); before, they changed only once you moved or the map changed.
 - A Questie icon could turn invisible and unclickable, on the minimap until Questie redrew it, when Questie reused the frame of a blob icon while the mouse moved over the map.
 - Opening the map: quest givers, turn-ins and town icons no longer hide for a moment because a quest's details were open the last time.
+- Town icons with a patrol route (a wandering vendor, say), hidden for a neighbor zone or a quest in focus, stay hidden when Questie shows its icons again (an area explored, its icons switched on); before, they came back until you moved.
+- In a game client that cannot bend textures, the cells along a blob's edge took the blob's base color instead of its kind, level or drop-rate colors.
 
 ## 1.2.2
 

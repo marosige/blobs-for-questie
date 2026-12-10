@@ -594,6 +594,21 @@ local function hookUnload(f)
     end)
 end
 
+-- If Questie / HereBeDragons shows an icon we want hidden, hide it again right away. Town icons too: Questie shows
+-- them all again (an area explored, its icons switched on) without asking anyone, and the ones with a patrol route
+-- are hidden with Questie's FakeHide (see applyHide), which that undoes.
+local function hookShow(f)
+    if f._qqShowHook then return end
+    f._qqShowHook = true
+    f:HookScript("OnShow", function(self)
+        if self._qqAlpha ~= nil then self:SetAlpha(0) end
+        if ns.DB and ns.DB.enabled and S.viewMap and not self.hidden and self._qqAlpha == nil and not self.miniMapIcon
+            and self.FakeHide and self.data and wantHide(self) then
+            applyHide(self, true)
+        end
+    end)
+end
+
 local function hookFrame(f)
     if not f._qqHooked then
         f._qqHooked = true
@@ -617,17 +632,7 @@ local function hookFrame(f)
         end
         hookUnload(f)
     end
-    -- If Questie / HereBeDragons shows an icon we want hidden, hide it again right away.
-    if not f._qqShowHook then
-        f._qqShowHook = true
-        f:HookScript("OnShow", function(self)
-            if self._qqAlpha ~= nil then self:SetAlpha(0) end
-            if ns.DB and ns.DB.enabled and S.viewMap and not self.hidden and self._qqAlpha == nil and not self.miniMapIcon
-                and self.FakeHide and self.data and wantHide(self) then
-                applyHide(self, true)
-            end
-        end)
-    end
+    hookShow(f)
 end
 
 local function eachFrame(fn)
@@ -796,6 +801,7 @@ ns.hookFrame = hookFrame
 ns.setGlow = setGlow
 ns.restoreMiniGlow = restoreMiniGlow
 ns.hookUnload = hookUnload
+ns.hookShow = hookShow
 ns.forgetHooks = forgetHooks
 ns.eachFrame = eachFrame
 ns.eachManual = eachManual

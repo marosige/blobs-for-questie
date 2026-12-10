@@ -329,6 +329,7 @@ local function scanManual()
     ns.eachManual(function(f)
         if f.data and not f.miniMapIcon and f.UiMapID and f.FakeHide then
             ns.hookUnload(f)   -- Questie recycles these frames too: forget our hiding when it does
+            ns.hookShow(f)     -- Questie shows them again now and then: hidden again at once
             if focus or (want0 and not ns.insideView(f)) then
                 f._qqHide = true
                 applyHide(f, true, true)
@@ -605,8 +606,10 @@ function QQ:MinimapTick()
             -- the icons always stay as Questie draws them; the settings decide which spots form blobs
             if OBJECTIVE_TYPES[d.Type] then
                 ns.setGlow(f, true)
-                -- neighbouring zones follow the zone map's switch; a city counts as part of its zone
+                -- neighbouring zones follow the zone map's switch; a city and its zone count as one, whichever of
+                -- the two you stand in (the minimap shows what is around you, a city's gate and what lies outside)
                 local foreign = ns.DB.hideOtherZones and pzone and f.UiMapID ~= pzone and ns.CITY_IN[f.UiMapID] ~= pzone
+                    and ns.CITY_IN[pzone] ~= f.UiMapID
                 if not (foreign or dungeonHide(f)) then
                     near = dist ~= nil and dist <= nearY
                     if not near then   -- walking along its patrol route counts too

@@ -339,7 +339,7 @@ local function buildFill(comps, compOf, inside, edgeList, pts, R, x0, y0, cs, ni
     end
     -- the corner of an edge cell can lie where no point reaches: take the colour of the corner next to it
     local NEIGHBOURS = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 }, { -1, 0 }, { 0, -1 } }
-    local pieces = edgePieces(edgeList, nj, function(i, j)
+    local function cornerMix(i, j)
         for _, d in ipairs(NEIGHBOURS) do
             -- only corners inside the grid: one row above the top would read the bottom of the column to the left
             local ii, jj = i + d[1], j + d[2]
@@ -349,7 +349,10 @@ local function buildFill(comps, compOf, inside, edgeList, pts, R, x0, y0, cs, ni
             end
         end
         return nil
-    end)
+    end
+    local pieces = edgePieces(edgeList, nj, cornerMix)
+    -- a client that cannot bend quads draws the edge cells whole (see Layer): they take the same colours
+    for _, e in ipairs(edgeList) do e.mL, e.mR = cornerMix(e.i, e.j), cornerMix(e.i + 1, e.j) end
     for _, q in ipairs(pieces) do
         local c = comps[compOf[q.k] or 0]
         if c then

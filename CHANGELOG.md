@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.3
+## 1.3.0
 
 ### Changed
 - Quests only a party member has (Questie draws the objectives of party members who use Questie too) form blobs of their own, never merged with yours, in one party color in every color mode (the party chat color, can be changed next to the blob colors) and half as strong as your own, on the map, the minimap and the continent maps. Before, they took the colors of your own blobs and merged into them. A quest you have too keeps your own colors, also where Questie adds the objectives a party member still needs.

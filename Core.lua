@@ -112,7 +112,7 @@ local function initDB()
         lootMid = { { 0.98, 0.52, 0.10 } },                                                                  -- orange until 1.0.1
         lootLow = { { 0.60, 0.15, 0.85 } },
         other = { { 0.25, 0.80, 0.65 }, { 0.22, 0.68, 0.32 }, { 0.15, 0.55, 0.95 } },                       -- green until 1.0.1, then blue
-        party = { { 0.70, 0.45, 1.00 } },                                                                    -- violet in a 1.2.3 test build
+        party = { { 0.70, 0.45, 1.00 } },                                                                    -- violet in a 1.3.0 test build
     }
     for k, list in pairs(OLD) do
         local c = ns.DB.colors[k]

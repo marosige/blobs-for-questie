@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+### Fixed
+- Questie's icons lie over the blobs again. Questie's latest update gives every map icon a fixed level of its own (no longer the level of its pin), and the blob layer, placed by the pins' levels, could end up above them. The layer now goes below the lowest icon level.
+
 ## 1.3.0
 
 ### Changed

@@ -227,10 +227,14 @@ local function raiseLayer(f)
             local lv = k:GetFrameLevel()
             if type(lv) == "number" then
                 -- Questie icons sit inside HereBeDragons pin frames (pin.icon); those pins decide the ceiling
+                -- Since its draw-order rework Questie gives each icon a fixed level of its own (2016 and up) that no longer
+                -- follows its pin: the ceiling is the lower of the pin's and the icon's level
                 local ic = k.icon
                 local nm = type(ic) == "table" and ic.GetName and ic:GetName()
                 if nm and nm:find("^Questie") then
                     if not qmin or lv < qmin then qmin = lv end
+                    local il = ic.GetFrameLevel and ic:GetFrameLevel()
+                    if type(il) == "number" and il < qmin then qmin = il end
                 else
                     others[#others + 1] = lv
                 end
@@ -680,6 +684,7 @@ ns.KIND_KEYS = KIND_KEYS
 ns.lootBandColor = lootBandColor
 ns.setBlobShown = setBlobShown
 ns.lookBlob = lookBlob
+ns.raiseLayer = raiseLayer
 ns.drawBlobs = drawBlobs
 ns.updateLayer = updateLayer
 ns.hideLayer = hideLayer

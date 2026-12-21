@@ -241,6 +241,19 @@ local function raiseLayer(f)
             end
         end
     end
+    -- whatever the pins look like: no map icon of Questie may end up under the layer
+    local qm = ns.QuestieMap
+    if qm and type(qm.questIdFrames) == "table" then
+        for _, names in pairs(qm.questIdFrames) do
+            for _, name in pairs(names) do
+                local qf = _G[name]
+                if qf and not qf.miniMapIcon and qf.GetFrameLevel then
+                    local il = qf:GetFrameLevel()
+                    if type(il) == "number" and il > 1 and (not qmin or il < qmin) then qmin = il end
+                end
+            end
+        end
+    end
     for i = 1, #others do
         local lv = others[i]
         if lv > top and (not qmin or lv < qmin) then top = lv end
@@ -685,6 +698,32 @@ ns.lootBandColor = lootBandColor
 ns.setBlobShown = setBlobShown
 ns.lookBlob = lookBlob
 ns.raiseLayer = raiseLayer
+-- for /blob debug: where the blob layer and a few Questie icons sit in the frame order
+function ns.levelsReport()
+    local out = {}
+    local f = ns.heat
+    if f then
+        local par = f:GetParent()
+        out[#out + 1] = format("blob layer: level %s, strata %s, parent level %s", tostring(f:GetFrameLevel()), tostring(f:GetFrameStrata()), tostring(par and par:GetFrameLevel()))
+    else
+        out[#out + 1] = "blob layer: not created yet"
+    end
+    local qm, n = ns.QuestieMap, 0
+    if qm and type(qm.questIdFrames) == "table" then
+        for _, names in pairs(qm.questIdFrames) do
+            for _, name in pairs(names) do
+                local qf = _G[name]
+                if qf and not qf.miniMapIcon and qf.IsShown and qf:IsShown() and n < 4 then
+                    n = n + 1
+                    local pr = qf:GetParent()
+                    out[#out + 1] = format("icon %s: level %s, strata %s, parent %s (level %s, strata %s)", name, tostring(qf:GetFrameLevel()), tostring(qf:GetFrameStrata()),
+                        tostring(pr and pr.GetName and pr:GetName() or pr), tostring(pr and pr:GetFrameLevel()), tostring(pr and pr:GetFrameStrata()))
+                end
+            end
+        end
+    end
+    return out
+end
 ns.drawBlobs = drawBlobs
 ns.updateLayer = updateLayer
 ns.hideLayer = hideLayer

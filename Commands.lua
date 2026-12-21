@@ -93,6 +93,10 @@ function ns.debugReport()
         frames = nil
     end
     line("Questie icon frames: " .. (frames and (frames .. " (" .. mini .. " on the minimap)") or "unavailable"))
+    if ns.levelsReport then
+        local ok, rep = pcall(ns.levelsReport)
+        if ok then for _, l in ipairs(rep) do line(l) end end
+    end
     local KB = LibStub and LibStub("Krowi_WorldMapButtons-1.4", true)
     line("map button library: " .. (KB and "found" or "not found (map buttons use the lower left corner)"))
     local DB = ns.DB or {}
